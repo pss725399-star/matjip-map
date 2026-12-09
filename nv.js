@@ -12,7 +12,7 @@ const col=sc=>sc==null?'gray':sc>=4.8?'crimson':sc>=4.5?'darkorange':'steelblue'
 const old=D.getElementById('nvrate');if(old){old.remove();W.__nvw!=null&&G&&G.clearWatch(W.__nvw)}
 const b=D.createElement('div');b.id='nvrate';
 b.style.cssText='position:fixed;inset:0;z-index:2147483647;background:white;display:flex;flex-direction:column;font:15px sans-serif;color:black';
-b.innerHTML='<div style="padding:8px;border-bottom:1px solid gainsboro"><b class=t>내 위치 찾는 중...</b> <select class=k><option value=sc>평점순</option><option value=d>가까운순</option><option value=rc>리뷰많은순</option></select> 최소리뷰 <input class=m type=number value=10 style="width:50px"> 반경 <select class=r><option value=99999>전체</option><option value=300>300m</option><option value=500>500m</option><option value=1000>1km</option></select> <button class=g>여기서 다시 찾기</button> <button class=x>닫기</button><div class=s style="font-size:12px;color:gray;margin-top:4px"></div></div><iframe class=f style="display:block;width:100vw;height:42vh;border:0;flex:none"></iframe><div class=l style="flex:1;overflow:auto;padding:0 10px"></div>';
+b.innerHTML='<div style="padding:8px;border-bottom:1px solid gainsboro"><b class=t>내 위치 찾는 중...</b> <select class=k><option value=sc>평점순</option><option value=d>가까운순</option><option value=rc>리뷰많은순</option></select> 최소리뷰 <input class=m type=number value=10 style="width:50px"> 반경 <select class=r><option value=99999>전체</option><option value=500>500m</option><option value=1000>1km</option><option value=2000>2km</option><option value=3000>3km</option></select> <button class=g>여기서 다시 찾기</button> <button class=x>닫기</button><div class=s style="font-size:12px;color:gray;margin-top:4px"></div></div><iframe class=f style="display:block;width:100vw;height:42vh;border:0;flex:none"></iframe><div class=l style="flex:1;overflow:auto;padding:0 10px"></div>';
 D.body.appendChild(b);
 const q=c=>b.querySelector('.'+c);
 let mx=0,my=0,acc=null,src='',P=[],diag='',ML,map,lay,me,ring,manual=false;
@@ -20,7 +20,7 @@ const info=()=>{q('s').innerHTML='내 위치: '+src+(acc!=null?' (오차 ±'+Mat
 const recalc=()=>{P.forEach(o=>{o.d=hv(my,mx,o.y,o.x);o.w=Math.max(1,Math.round(o.d*1.3/70))})};
 const pop=o=>'<b>'+esc(o.name)+'</b><br>★ '+(o.sc??'-')+' · 리뷰 '+o.rc.toLocaleString()+'<br>'+fd(o.d)+' · 도보 약 '+o.w+'분<br><a href="https://m.place.naver.com/restaurant/'+o.id+'/home" target=_blank>네이버에서 보기</a>';
 const draw=()=>{
-q('t').textContent='근처 '+P.length+'곳 (별점 공개 '+P.filter(o=>o.sc!=null).length+'곳)';
+if(P.length)q('t').textContent='근처 '+P.length+'곳 (별점 공개 '+P.filter(o=>o.sc!=null).length+'곳)';
 const k=q('k').value,mn=+q('m').value||0,rr=+q('r').value;
 const a=P.filter(o=>o.rc>=mn&&o.d<=rr).sort((p,r)=>k==='d'?p.d-r.d:k==='rc'?(r.rc-p.rc)||(p.d-r.d):((r.sc??-1)-(p.sc??-1))||(r.rc-p.rc)||(p.d-r.d));
 q('l').innerHTML=a.map((o,i)=>'<div data-i="'+i+'" style="padding:9px 0;border-bottom:1px solid gainsboro;cursor:pointer"><span style="display:inline-block;width:22px;height:22px;line-height:22px;border-radius:99px;text-align:center;color:white;font-size:12px;background:'+col(o.sc)+'">'+(i+1)+'</span> <b>'+esc(o.name)+'</b>'+(o.ad?' <small style="color:red">광고</small>':'')+'<br><span style="color:darkorange">★ '+(o.sc??'-')+'</span> · 리뷰 '+o.rc.toLocaleString()+' · <b>'+fd(o.d)+' · 도보 약 '+o.w+'분</b> · '+esc(o.cat)+'</div>').join('')||(P.length?'조건에 맞는 곳 없음 (최소리뷰나 반경을 바꿔보세요)':'불러오는 중...');
@@ -33,8 +33,10 @@ a.forEach((o,i)=>{o.mk=ML.marker([o.y,o.x],{icon:ML.divIcon({className:'',html:'
 const load=async()=>{
 const M=new Map();diag='';P=[];draw();
 const add=s=>{for(const v of Object.values(s||{})){if(!(v&&v.name&&v.id&&v.x&&v.y&&'visitorReviewScore' in v))continue;const o=M.get(v.id);if(!o||(o.visitorReviewScore==null&&v.visitorReviewScore!=null)||(n(v.visitorReviewCount)>n(o.visitorReviewCount)&&v.visitorReviewScore!=null))M.set(v.id,v)}};
-const x=mx.toFixed(6),y=my.toFixed(6),jobs=[['음식점',1],['음식점',71],['음식점',141],['맛집',1],['맛집',71]];
-await Promise.all(jobs.map(async([qq,st])=>{try{const t=await(await fetch(LU(x,y,qq,st),{credentials:'include'})).text();const s=parse(t);if(s)add(s);else diag+=' '+qq+st+':데이터없음'}catch(e){diag+=' '+qq+st+':'+e.message}}));
+const C=[[0,0],[0.012,0],[-0.012,0],[0,0.015],[0,-0.015],[0.009,0.011],[0.009,-0.011],[-0.009,0.011],[-0.009,-0.011]];
+const jobs=[[0,'음식점',1],[0,'음식점',71],[0,'음식점',141],[0,'맛집',1],[0,'맛집',71]];for(let c=1;c<C.length;c++)jobs.push([c,'음식점',1]);
+let done=0;const one=async([c,qq,st])=>{const x=(mx+C[c][1]).toFixed(6),y=(my+C[c][0]).toFixed(6);try{const t=await(await fetch(LU(x,y,qq,st),{credentials:'include'})).text();const s=parse(t);if(s)add(s);else diag+=' '+qq+st+':데이터없음'}catch(e){diag+=' '+qq+st+':'+e.message}done++;q('t').textContent='불러오는 중... '+done+'/'+jobs.length+' ('+M.size+'곳)'};
+for(let i=0;i<jobs.length;i+=3)await Promise.all(jobs.slice(i,i+3).map(one));
 P=[...M.values()].map(v=>({id:v.id,name:v.name,cat:v.category||'',sc:v.visitorReviewScore?n(v.visitorReviewScore):null,rc:n(v.visitorReviewCount),x:n(v.x),y:n(v.y),ad:/Ad/.test(v.__typename)}));
 recalc();info();draw();
 if(!P.length)q('l').textContent='가게를 못 찾았어요. 이 화면을 캡처해서 보내주세요. '+diag;
