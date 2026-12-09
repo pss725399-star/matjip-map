@@ -71,7 +71,7 @@ syncChips();
 let term='',pg2=0,mx=0,my=0,acc=null,src='',P=[],diag='',ML,map,me,MK=[],manual=false,sel=null,cur=[],ready=false;
 const showLoad=(t,s)=>{const l=q('ld');l.style.display='flex';l.querySelector('.lt').textContent=t;l.querySelector('.ls').textContent=s||''};
 const hideLoad=()=>{q('ld').style.display='none'};
-const info=()=>{q('loc').textContent='📍 '+src+(acc!=null?' · 오차 ±'+Math.round(acc)+'m':'')+' · 2페이지 +'+pg2+'곳'+(diag?' · 일부실패':'')};
+const info=()=>{q('loc').textContent='📍 '+src+(acc!=null?' · 오차 ±'+Math.round(acc)+'m':'')+' · 2페이지 +'+pg2+'곳'+(diag?' · 실패 '+diag.trim().split(' ').length+'건':'')+' · 지도 길게 눌러 위치 변경'};
 const recalc=()=>{P.forEach(o=>{o.d=hv(my,mx,o.y,o.x);o.w=Math.max(1,Math.round(o.d*1.3/70))})};
 const prior=()=>{const r=P.filter(o=>o.sc!=null);return r.length?r.reduce((a,o)=>a+o.sc,0)/r.length:4.3};
 const pop=o=>'<div style="font-family:sans-serif;min-width:150px"><b style="font-size:14px">'+esc(o.name)+'</b><br><span style="color:'+col(o.sc)+';font-weight:700">★ '+fmt(o.sc)+'</span> · 리뷰 '+o.rc.toLocaleString()+'<br>'+fd(o.d)+' · 도보 약 '+o.w+'분<br><a href="https://m.place.naver.com/restaurant/'+o.id+'/home" target=_blank style="color:#ff6b35;font-weight:700">네이버에서 보기 ›</a></div>';
@@ -102,9 +102,12 @@ const jobs=[[0,'음식점',1],[0,'음식점',71],[0,'음식점',141],[0,'맛집'
 [[0.012,0],[-0.012,0],[0,0.015],[0,-0.015],[0.009,0.011],[0.009,-0.011],[-0.009,0.011],[-0.009,-0.011]].forEach(o=>{C.push(o);jobs.push([C.length-1,'술집',1])});
 for(let a=-2;a<=2;a++)for(let b2=-2;b2<=2;b2++){if(!a&&!b2)continue;C.push([a*0.0054,b2*0.0066]);jobs.push([C.length-1,'음식점',1])}
 let done=0;pg2=0;
-const one=async([c,qq,st])=>{const x=(mx+C[c][1]).toFixed(6),y=(my+C[c][0]).toFixed(6);try{const t=await(await fetch(LU(x,y,qq,st),{credentials:'include'})).text();const s=parse(t);const b0=M.size;if(s)add(s);if(s&&st>1)pg2+=M.size-b0;if(!s) diag+=' '+qq+st+':데이터없음'}catch(e){diag+=' '+qq+st+':'+e.message}done++;showLoad('근처 맛집 찾는 중',done+' / '+jobs.length+' · '+M.size+'곳 발견')};
+const fails=[];
+const one=async(jb,last)=>{const [c,qq,st]=jb,x=(mx+C[c][1]).toFixed(6),y=(my+C[c][0]).toFixed(6);let ok=false;try{const r=await fetch(LU(x,y,qq,st),{credentials:'include'});if(r.ok===false)throw new Error('HTTP '+r.status);const t=await r.text();const s=parse(t);if(s){const b0=M.size;add(s);if(st>1)pg2+=M.size-b0;ok=true}}catch(e){}
+if(!ok){if(last)diag+=' '+qq+st;else fails.push(jb)}if(!last)done++;showLoad('근처 맛집 찾는 중',done+' / '+jobs.length+' · '+M.size+'곳 발견')};
 showLoad('근처 맛집 찾는 중','0 / '+jobs.length);
-for(let i=0;i<jobs.length;i+=4)await Promise.all(jobs.slice(i,i+4).map(one));
+for(let i=0;i<jobs.length;i+=3)await Promise.all(jobs.slice(i,i+3).map(jb=>one(jb,false)));
+if(fails.length){showLoad('근처 맛집 찾는 중','놓친 검색 '+fails.length+'개 다시 시도 중');await new Promise(r=>setTimeout(r,1500));for(const jb of fails){await one(jb,true);await new Promise(r=>setTimeout(r,300))}}
 P=[...M.values()].map(v=>({id:v.id,name:v.name,cat:v.category||'',sc:v.visitorReviewScore?n(v.visitorReviewScore):null,rc:n(v.visitorReviewCount),x:n(v.x),y:n(v.y),ad:!NA.has(v.id)}));
 recalc();info();sel=null;draw(true);
 if(!P.length){q('list').innerHTML='<div class=emp>가게를 못 찾았어요<br><small>'+esc(diag)+'</small></div>'}
@@ -119,7 +122,13 @@ map.touchZoomRotate.disableRotation();
 const dot=D.createElement('div');dot.style.cssText='width:18px;height:18px;border-radius:50%;background:#3b82f6;border:3px solid #fff;box-shadow:0 0 0 6px rgba(59,130,246,.25),0 1px 4px rgba(0,0,0,.3)';
 me=new ML.Marker({element:dot}).setLngLat([mx,my]).addTo(map);
 map.on('load',()=>{try{map.getStyle().layers.forEach(l=>{if(l.type==='symbol'&&l.layout&&l.layout['text-field'])map.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:ko'],['get','name']])})}catch(_){}});
-map.on('click',e=>{if(e.originalEvent&&e.originalEvent.target!==map.getCanvas())return;manual=true;mx=e.lngLat.lng;my=e.lngLat.lat;acc=null;src='직접 지정한 위치 (⟳ 누르면 여기서 다시 검색)';recalc();info();draw()});
+const setLoc=(lng,lat)=>{manual=true;mx=lng;my=lat;acc=null;src='직접 지정한 위치 (⟳ 누르면 여기서 다시 검색)';try{navigator.vibrate&&navigator.vibrate(30)}catch(_){}recalc();info();draw()};
+map.on('contextmenu',e=>setLoc(e.lngLat.lng,e.lngLat.lat));
+const cv=map.getCanvasContainer();let lp=null,sx=0,sy=0;
+cv.addEventListener('touchstart',e=>{clearTimeout(lp);lp=null;if(e.touches.length!==1)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;lp=setTimeout(()=>{lp=null;const r=cv.getBoundingClientRect(),ll=map.unproject([sx-r.left,sy-r.top]);setLoc(ll.lng,ll.lat)},600)},{passive:true});
+cv.addEventListener('touchmove',e=>{if(!lp)return;const t=e.touches[0];if(e.touches.length!==1||Math.abs(t.clientX-sx)>10||Math.abs(t.clientY-sy)>10){clearTimeout(lp);lp=null}},{passive:true});
+cv.addEventListener('touchend',()=>{clearTimeout(lp);lp=null});
+cv.addEventListener('touchcancel',()=>{clearTimeout(lp);lp=null});
 ready=true;draw(true)}catch(e){q('mapc').innerHTML='<div style="padding:20px;font-size:14px;color:#888">지도 오류: '+esc(e.message)+'</div>'}};
 if(W.maplibregl&&W.maplibregl.Map)initMap();else{const sv={define:W.define,module:W.module,exports:W.exports};try{W.define=undefined;W.module=undefined;W.exports=undefined}catch(_){}const restore=()=>{try{W.define=sv.define;W.module=sv.module;W.exports=sv.exports}catch(_){}};const js=D.createElement('script');js.src='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js';js.onload=()=>{restore();initMap()};js.onerror=()=>{restore();q('mapc').innerHTML='<div style="padding:20px;font-size:14px;color:#888">지도 로딩 실패 (목록은 정상)</div>'};D.head.appendChild(js)}
 const toObj=v=>({id:v.id,name:v.name,cat:v.category||'',sc:v.visitorReviewScore?n(v.visitorReviewScore):null,rc:n(v.visitorReviewCount),x:n(v.x),y:n(v.y),ad:/Ad/.test(v.__typename)});
