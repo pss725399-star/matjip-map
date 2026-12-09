@@ -96,7 +96,7 @@ const load=async()=>{
 const M=new Map(),NA=new Set();diag='';P=[];
 const add=s=>{for(const v of Object.values(s||{})){if(!(v&&v.name&&v.id&&v.x&&v.y&&'visitorReviewScore' in v))continue;if(!/Ad/.test(v.__typename))NA.add(v.id);const o=M.get(v.id);if(!o||(o.visitorReviewScore==null&&v.visitorReviewScore!=null)||(n(v.visitorReviewCount)>n(o.visitorReviewCount)&&v.visitorReviewScore!=null))M.set(v.id,v)}};
 const C=[[0,0],[0.012,0],[-0.012,0],[0,0.015],[0,-0.015],[0.009,0.011],[0.009,-0.011],[-0.009,0.011],[-0.009,-0.011]];
-const jobs=[[0,'음식점',1],[0,'음식점',71],[0,'음식점',141],[0,'맛집',1],[0,'맛집',71],[0,'술집',1],[0,'술집',71]];for(let c=1;c<C.length;c++){jobs.push([c,'음식점',1]);jobs.push([c,'술집',1])}
+const jobs=[[0,'음식점',1],[0,'음식점',71],[0,'음식점',141],[0,'맛집',1],[0,'맛집',71],[0,'술집',1],[0,'술집',71],[0,'분식',1],[0,'분식',71],[0,'카페',1],[0,'카페',71]];for(let c=1;c<C.length;c++){jobs.push([c,'음식점',1]);jobs.push([c,'술집',1])}
 let done=0;
 const one=async([c,qq,st])=>{const x=(mx+C[c][1]).toFixed(6),y=(my+C[c][0]).toFixed(6);try{const t=await(await fetch(LU(x,y,qq,st),{credentials:'include'})).text();const s=parse(t);if(s)add(s);else diag+=' '+qq+st+':데이터없음'}catch(e){diag+=' '+qq+st+':'+e.message}done++;showLoad('근처 맛집 찾는 중',done+' / '+jobs.length+' · '+M.size+'곳 발견')};
 showLoad('근처 맛집 찾는 중','0 / '+jobs.length);
