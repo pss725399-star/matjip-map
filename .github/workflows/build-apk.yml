@@ -32,13 +32,20 @@ jobs:
         working-directory: android
         run: gradle assembleDebug --no-daemon
 
-      - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk matjip.apk
+      - name: Rename APK and write version.json
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk matjip.apk
+          VC=$(grep -o 'versionCode [0-9]*' android/app/build.gradle | awk '{print $2}')
+          VN=$(grep -o "versionName '[^']*'" android/app/build.gradle | sed "s/versionName '\(.*\)'/\1/")
+          echo "{\"versionCode\":$VC,\"versionName\":\"$VN\"}" > version.json
+          cat version.json
 
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: app
           name: 맛집평점 앱
           body: 폰에서 matjip.apk를 눌러 받은 뒤 설치하세요.
-          files: matjip.apk
+          files: |
+            matjip.apk
+            version.json
           make_latest: true

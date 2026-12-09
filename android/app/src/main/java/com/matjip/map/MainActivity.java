@@ -2,6 +2,15 @@ package com.matjip.map;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.DownloadManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
+import android.content.pm.PackageInfo;
+import android.os.Build;
+import android.provider.Settings;
+import android.widget.Toast;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -23,7 +32,12 @@ import android.widget.TextView;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.File;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
+
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private static final String START =
@@ -33,6 +47,10 @@ public class MainActivity extends Activity {
     private TextView splash;
     private String script = "";
     private boolean clearOnNext = false;
+    private static final String REL = "https://github.com/pss725399-star/matjip-map/releases/download/app/";
+    private long dlId = -1;
+    private Uri pendingInstall = null;
+    private BroadcastReceiver dlReceiver;
 
 
     private static final String[] AD_HOSTS = {
@@ -150,6 +168,28 @@ public class MainActivity extends Activity {
             }
         });
 
+        dlReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context ctx, Intent intent) {
+                long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
+                if (id != dlId) return;
+                DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                Uri u = dm.getUriForDownloadedFile(id);
+                if (u == null) {
+                    Toast.makeText(MainActivity.this, "업데이트 다운로드 실패. 다시 시도해주세요.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                install(u);
+            }
+        };
+        IntentFilter dlFilter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(dlReceiver, dlFilter, Context.RECEIVER_EXPORTED);
+        } else {
+            registerReceiver(dlReceiver, dlFilter);
+        }
+        checkUpdate();
+
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{
                     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -237,6 +277,107 @@ public class MainActivity extends Activity {
         } else {
             super.onBackPressed();
         }
+    }
+
+    private int currentCode() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            if (Build.VERSION.SDK_INT >= 28) return (int) pi.getLongVersionCode();
+            return pi.versionCode;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private void checkUpdate() {
+        new Thread(() -> {
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(REL + "version.json").openConnection();
+                c.setInstanceFollowRedirects(true);
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(8000);
+                c.setUseCaches(false);
+                String txt;
+                try (InputStream in = c.getInputStream()) {
+                    ByteArrayOutputStream out = new ByteArrayOutputStream();
+                    byte[] buf = new byte[4096];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    txt = out.toString(StandardCharsets.UTF_8.name());
+                }
+                JSONObject j = new JSONObject(txt);
+                int vc = j.getInt("versionCode");
+                String vn = j.optString("versionName", "");
+                if (vc > currentCode()) {
+                    runOnUiThread(() -> askUpdate(vn));
+                }
+            } catch (Exception ignored) {
+            }
+        }).start();
+    }
+
+    private void askUpdate(String vn) {
+        if (isFinishing() || isDestroyed()) return;
+        new AlertDialog.Builder(this)
+                .setTitle("새 버전 v" + vn)
+                .setMessage("업데이트할까요? 받는 데 몇 초 걸려요.")
+                .setPositiveButton("업데이트", (d, w) -> downloadUpdate())
+                .setNegativeButton("나중에", null)
+                .show();
+    }
+
+    private void downloadUpdate() {
+        try {
+            File old = new File(getExternalFilesDir(null), "matjip.apk");
+            if (old.exists()) old.delete();
+            DownloadManager.Request r = new DownloadManager.Request(Uri.parse(REL + "matjip.apk"));
+            r.setTitle("맛집평점 업데이트");
+            r.setMimeType("application/vnd.android.package-archive");
+            r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            r.setDestinationInExternalFilesDir(this, null, "matjip.apk");
+            DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            dlId = dm.enqueue(r);
+            Toast.makeText(this, "업데이트 받는 중... 끝나면 설치 화면이 떠요", Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "업데이트 시작 실패", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void install(Uri u) {
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            pendingInstall = u;
+            Toast.makeText(this, "'이 출처 허용'을 켜고 뒤로 오세요", Toast.LENGTH_LONG).show();
+            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getPackageName())));
+            return;
+        }
+        Intent in = new Intent(Intent.ACTION_VIEW);
+        in.setDataAndType(u, "application/vnd.android.package-archive");
+        in.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(in);
+        } catch (Exception e) {
+            Toast.makeText(this, "설치 화면을 열 수 없어요", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (pendingInstall != null && (Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls())) {
+            Uri u = pendingInstall;
+            pendingInstall = null;
+            install(u);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        try {
+            if (dlReceiver != null) unregisterReceiver(dlReceiver);
+        } catch (Exception ignored) {
+        }
+        super.onDestroy();
     }
 
     private String versionName() {
