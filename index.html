@@ -80,6 +80,9 @@ button,select,input{font:inherit;color:inherit}
       <option value="300">300m</option><option value="500">500m</option>
       <option value="1000" selected>1km</option><option value="2000">2km</option>
     </select>
+    <select id="mode" aria-label="범위">
+      <option value="mj">맛집만</option><option value="all">전체 음식점</option>
+    </select>
     <select id="sort" aria-label="정렬">
       <option value="dist">가까운 순</option><option value="acc">카카오 추천순</option>
     </select>
@@ -102,6 +105,7 @@ let map, ps, meOv, circle, center, places = [], overlays = [], cat = '전체', s
 let favs = store.get('mj_favs', {}), hidden = store.get('mj_hidden', {}), favOnly = false, showHidden = false;
 $('#radius').value = store.get('mj_radius', '1000');
 $('#sort').value = store.get('mj_sort', 'dist');
+$('#mode').value = store.get('mj_mode', 'mj');
 
 const key = KAKAO_KEY || store.get('mj_key', '');
 if (!key) showSetup(); else loadSdk(key);
@@ -164,7 +168,8 @@ function search(ll, note){
   circle.setMap(map);
   const acc = $('#sort').value === 'acc';
   const got = [];
-  ps.categorySearch('FD6', (data, status, pg) => {
+  const mj = $('#mode').value === 'mj';
+  const done = (data, status, pg) => {
     if (status === kakao.maps.services.Status.OK) {
       data.forEach((d, i) => got.push({ ...d, rank: got.length + i }));
       if (pg.hasNextPage) return pg.nextPage();
@@ -181,7 +186,10 @@ function search(ll, note){
     const b = new kakao.maps.LatLngBounds(); b.extend(ll);
     places.forEach(p => b.extend(new kakao.maps.LatLng(p.lat, p.lng)));
     if (places.length) map.setBounds(b, 40, 20, 40, 20);
-  }, { location: ll, radius, sort: acc ? kakao.maps.services.SortBy.ACCURACY : kakao.maps.services.SortBy.DISTANCE });
+  };
+  const opt = { location: ll, radius, sort: acc ? kakao.maps.services.SortBy.ACCURACY : kakao.maps.services.SortBy.DISTANCE };
+  if (mj) ps.keywordSearch('맛집', done, { ...opt, category_group_code: 'FD6' });
+  else ps.categorySearch('FD6', done, opt);
 }
 
 function visible(){
@@ -201,7 +209,7 @@ function render(note){
     + (nh ? `<button class="chip${showHidden ? ' on' : ''}" id="hidT">숨긴 곳 ${nh}</button>` : '');
 
   const v = visible();
-  $('#ttl').textContent = `근처 맛집 ${v.length}곳`;
+  $('#ttl').textContent = `${$('#mode').value === 'mj' ? '근처 맛집' : '근처 음식점'} ${v.length}곳`;
   overlays.forEach(o => o.setMap(null)); overlays = [];
   v.forEach((p, i) => {
     const el = document.createElement('div');
@@ -257,6 +265,7 @@ $('#favOnly').addEventListener('click', () => { favOnly = !favOnly; $('#favOnly'
 $('#locate').addEventListener('click', () => map && locate());
 $('#again').addEventListener('click', () => search(map.getCenter()));
 $('#radius').addEventListener('change', () => { store.set('mj_radius', $('#radius').value); center && search(center); });
+$('#mode').addEventListener('change', () => { store.set('mj_mode', $('#mode').value); center && search(center); });
 $('#sort').addEventListener('change', () => { store.set('mj_sort', $('#sort').value); center && search(center); });
 }
 </script>
