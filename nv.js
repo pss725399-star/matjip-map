@@ -81,7 +81,7 @@ const m0=prior(),C=30;P.forEach(o=>{o.bs=o.sc==null?null:(o.sc*o.rc+m0*C)/(o.rc+
 const k=S.k,by={bs:(p,r)=>((r.bs??-1)-(p.bs??-1))||(p.d-r.d),sc:(p,r)=>((r.sc??-1)-(p.sc??-1))||(r.rc-p.rc)||(p.d-r.d),d:(p,r)=>p.d-r.d,rc:(p,r)=>(r.rc-p.rc)||(p.d-r.d)}[k];
 cur=P.filter(o=>o.rc>=S.m&&o.d<=S.r).sort(by);
 q('list').innerHTML=cur.map((o,i)=>'<div class=card data-i="'+i+'"><div class=rk style="background:'+col(o.sc)+'">'+(i+1)+'</div><div class=bd><div class=nm>'+esc(o.name)+(o.ad?'<span class=ad>광고</span>':'')+'</div><div class=ct>'+esc(o.cat||'음식점')+'</div><div class=mt><span class=rt style="background:'+col(o.sc)+'">★ '+fmt(o.sc)+'</span><span>리뷰 '+o.rc.toLocaleString()+'</span><span class=ds>'+fd(o.d)+' · 도보 '+o.w+'분</span></div></div><a class=go href="https://m.place.naver.com/restaurant/'+o.id+'/home" target=_blank>›</a></div>').join('')||'<div class=emp>'+(P.length?'조건에 맞는 곳이 없어요<br>반경이나 리뷰 조건을 바꿔보세요':'')+'</div>';
-q('list').querySelectorAll('.card').forEach(el=>el.addEventListener('click',e=>{if(e.target.closest('.go'))return;focus(+el.dataset.i)}));
+q('list').querySelectorAll('.card').forEach(el=>el.addEventListener('click',e=>{if(e.target.closest('.go'))return;focus(+el.dataset.i);const g=el.querySelector('.go');g&&g.click()}));
 if(!ready)return;
 me.setLngLat([mx,my]);
 MK.forEach(m=>m.remove());MK=[];

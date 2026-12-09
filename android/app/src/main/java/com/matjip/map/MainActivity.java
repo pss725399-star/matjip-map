@@ -4,19 +4,19 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.net.Uri;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.FrameLayout;
-import android.widget.TextView;
 import android.webkit.GeolocationPermissions;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.TextView;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -26,8 +26,10 @@ public class MainActivity extends Activity {
     private static final String START =
             "https://m.place.naver.com/restaurant/list?query=%EC%9D%8C%EC%8B%9D%EC%A0%90";
     private WebView web;
-    private String script = "";
+    private WebView detail;
     private TextView splash;
+    private String script = "";
+    private boolean clearOnNext = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -38,8 +40,14 @@ public class MainActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         web = new WebView(this);
         root.addView(web);
+
+        detail = new WebView(this);
+        detail.setBackgroundColor(Color.WHITE);
+        detail.setVisibility(View.GONE);
+        root.addView(detail);
+
         splash = new TextView(this);
-        splash.setText("\u2605\n\n근처 맛집 찾는 중");
+        splash.setText("★\n\n근처 맛집 찾는 중");
         splash.setTextSize(18);
         splash.setTextColor(Color.parseColor("#FF6B35"));
         splash.setGravity(Gravity.CENTER);
@@ -47,19 +55,9 @@ public class MainActivity extends Activity {
         root.addView(splash);
         setContentView(root);
 
-        WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setGeolocationEnabled(true);
-
         script = readAsset("nv.js");
-
-        web.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
-                callback.invoke(origin, true, true);
-            }
-        });
+        setupWebView(web);
+        setupWebView(detail);
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -67,12 +65,12 @@ public class MainActivity extends Activity {
                 Uri uri = request.getUrl();
                 String host = uri.getHost() == null ? "" : uri.getHost();
                 String path = uri.getPath() == null ? "" : uri.getPath();
-                boolean placeDetail = path.matches(".*/restaurant/\\d+(/.*)?") ;
-                if (placeDetail || !host.endsWith("naver.com")) {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
-                    } catch (Exception ignored) {
-                    }
+                if (host.endsWith("place.naver.com") && path.matches("/restaurant/\\d+(/.*)?")) {
+                    openDetail(uri);
+                    return true;
+                }
+                if (!host.endsWith("naver.com")) {
+                    openExternal(uri.toString());
                     return true;
                 }
                 return false;
@@ -87,12 +85,93 @@ public class MainActivity extends Activity {
             }
         });
 
+        detail.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                String scheme = request.getUrl().getScheme();
+                if ("http".equals(scheme) || "https".equals(scheme)) {
+                    return false;
+                }
+                openExternal(request.getUrl().toString());
+                return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (clearOnNext && url != null && url.startsWith("https://")) {
+                    view.clearHistory();
+                    clearOnNext = false;
+                }
+            }
+        });
+
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{
                     Manifest.permission.ACCESS_FINE_LOCATION,
                     Manifest.permission.ACCESS_COARSE_LOCATION}, 1);
         } else {
             web.loadUrl(START);
+        }
+    }
+
+    private void setupWebView(WebView w) {
+        WebSettings s = w.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setGeolocationEnabled(true);
+        s.setSupportMultipleWindows(false);
+        w.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                callback.invoke(origin, true, true);
+            }
+
+            @Override
+            public void onCloseWindow(WebView window) {
+                if (window == detail) {
+                    closeDetail();
+                }
+            }
+        });
+    }
+
+    private void openDetail(Uri uri) {
+        String path = uri.getPath() == null ? "" : uri.getPath();
+        String id = path.replaceAll("^/restaurant/(\\d+).*$", "$1");
+        clearOnNext = true;
+        detail.loadUrl("https://m.place.naver.com/restaurant/" + id + "/review/visitor");
+        detail.setVisibility(View.VISIBLE);
+    }
+
+    private void closeDetail() {
+        detail.setVisibility(View.GONE);
+        detail.stopLoading();
+        detail.loadUrl("about:blank");
+    }
+
+    private void openExternal(String url) {
+        try {
+            if (url.startsWith("intent:")) {
+                Intent intent = Intent.parseUri(url, Intent.URI_INTENT_SCHEME);
+                try {
+                    startActivity(intent);
+                } catch (Exception e) {
+                    String fallback = intent.getStringExtra("browser_fallback_url");
+                    if (fallback != null) {
+                        if (detail.getVisibility() == View.VISIBLE) {
+                            detail.loadUrl(fallback);
+                        } else {
+                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(fallback)));
+                        }
+                    } else if (intent.getPackage() != null) {
+                        startActivity(new Intent(Intent.ACTION_VIEW,
+                                Uri.parse("market://details?id=" + intent.getPackage())));
+                    }
+                }
+                return;
+            }
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception ignored) {
         }
     }
 
@@ -104,6 +183,14 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (detail.getVisibility() == View.VISIBLE) {
+            if (detail.canGoBack()) {
+                detail.goBack();
+            } else {
+                closeDetail();
+            }
+            return;
+        }
         if (web.canGoBack()) {
             web.goBack();
         } else {
@@ -121,7 +208,7 @@ public class MainActivity extends Activity {
             }
             return out.toString(StandardCharsets.UTF_8.name());
         } catch (Exception e) {
-            return "alert('nv.js 로딩 실패: " + "' + " + "'" + e.getClass().getSimpleName() + "')";
+            return "alert('nv.js 로딩 실패')";
         }
     }
 }
