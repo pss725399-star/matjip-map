@@ -121,7 +121,14 @@ function loadSdk(k){
   const s = document.createElement('script');
   s.src = 'https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&libraries=services&appkey=' + encodeURIComponent(k);
   s.onload = () => kakao.maps.load(init);
-  s.onerror = () => { store.set('mj_key', ''); showSetup('지도를 불러오지 못했어요. 키와 등록한 도메인을 확인해 주세요.'); };
+  s.onerror = () => {
+    if (!KAKAO_KEY) { store.set('mj_key', ''); return showSetup('지도를 불러오지 못했어요. 키와 등록한 도메인을 확인해 주세요.'); }
+    $('#setup').innerHTML = `<h2>카카오 지도를 못 불러왔어요</h2>
+      <p class="ct">카카오가 이 사이트의 지도 요청을 거부했어요. 카카오 개발자 사이트에서 아래를 확인해 주세요.</p>
+      <ol><li>JavaScript 키의 도메인에 <code>${esc(location.origin)}</code> 등록</li><li>카카오맵 사용 설정 ON (켠 뒤 몇 분 걸릴 수 있어요)</li><li>브레이브라면 사자 아이콘에서 보호막 끄기</li></ol>
+      <button class="pill acc" style="width:100%;height:48px" onclick="location.reload()">다시 시도</button>`;
+    $('#setup').style.display = 'block';
+  };
   document.head.appendChild(s);
 }
 
