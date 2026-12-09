@@ -184,11 +184,7 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (detail.getVisibility() == View.VISIBLE) {
-            if (detail.canGoBack()) {
-                detail.goBack();
-            } else {
-                closeDetail();
-            }
+            closeDetail();
             return;
         }
         if (web.canGoBack()) {
