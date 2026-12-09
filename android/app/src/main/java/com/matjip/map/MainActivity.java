@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.GeolocationPermissions;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -83,6 +84,12 @@ public class MainActivity extends Activity {
 
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                recreate();
+                return true;
+            }
+
+            @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return isAd(request.getUrl()) ? empty() : super.shouldInterceptRequest(view, request);
             }
@@ -106,13 +113,19 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 if (url != null && url.contains("place.naver.com") && url.contains("/list")) {
-                    view.evaluateJavascript("window.__MATJIP_APP=1;" + script, null);
+                    view.evaluateJavascript("window.__MATJIP_APP=1;window.__MATJIP_VER='" + versionName() + "';" + script, null);
                     splash.postDelayed(() -> splash.setVisibility(View.GONE), 400);
                 }
             }
         });
 
         detail.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                recreate();
+                return true;
+            }
+
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return isAd(request.getUrl()) ? empty() : super.shouldInterceptRequest(view, request);
@@ -223,6 +236,14 @@ public class MainActivity extends Activity {
             web.goBack();
         } else {
             super.onBackPressed();
+        }
+    }
+
+    private String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "?";
         }
     }
 
