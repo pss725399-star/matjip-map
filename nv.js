@@ -54,14 +54,14 @@ b.innerHTML=`<style>
  <div class=top><div class=ttl>근처 맛집<small class=cnt></small></div><button class="ib rf" title="다시 찾기">⟳</button>${APP?'':'<button class="ib x" title="닫기">✕</button>'}</div>
  <div class=loc>내 위치 찾는 중...</div>
  <div class=row data-g=k><span class=ch data-v=bs>추천순</span><span class=ch data-v=sc>평점순</span><span class=ch data-v=d>가까운순</span><span class=ch data-v=rc>리뷰많은순</span></div>
- <div class=row><span class=lb>반경</span><span data-g=r style="display:flex;gap:6px"><span class=ch data-v=500>500m</span><span class=ch data-v=1000>1km</span><span class=ch data-v=2000>2km</span><span class=ch data-v=99999>전체</span></span><span class=lb>리뷰</span><span data-g=m style="display:flex;gap:6px"><span class=ch data-v=0>전체</span><span class=ch data-v=10>10+</span><span class=ch data-v=50>50+</span><span class=ch data-v=100>100+</span></span></div>
+ <div class=row><span class=lb>반경</span><span data-g=r style="display:flex;gap:6px"><span class=ch data-v=500>500m</span><span class=ch data-v=1000>1km</span><span class=ch data-v=2000>2km</span><span class=ch data-v=99999>전체</span></span><span class=lb>리뷰</span><span data-g=m style="display:flex;gap:6px"><span class=ch data-v=0>전체</span><span class=ch data-v=10>10+</span><span class=ch data-v=50>50+</span><span class=ch data-v=100>100+</span></span><span class=lb>광고</span><span data-g=a style="display:flex;gap:6px"><span class=ch data-v=0>숨김</span><span class=ch data-v=1>표시</span></span></div>
 </div>
 <div class=mapw><div class=mapc style="position:absolute;inset:0"></div></div>
 <div class=list></div>
 <div class=ld><div class=sp></div><div class=lt>근처 맛집 찾는 중</div><div class=ls>내 위치 확인 중...</div></div>`;
 D.body.appendChild(b);
 const q=c=>b.querySelector('.'+c);
-const S={k:'rc',r:99999,m:10};
+const S={k:'rc',r:99999,m:10,a:0};
 const syncChips=()=>{b.querySelectorAll('[data-g]').forEach(g=>{const key=g.dataset.g;g.querySelectorAll('.ch').forEach(c=>c.classList.toggle('on',String(S[key])===c.dataset.v))})};
 b.querySelectorAll('[data-g]').forEach(g=>g.addEventListener('click',e=>{const c=e.target.closest('.ch');if(!c)return;const key=g.dataset.g;S[key]=key==='k'?c.dataset.v:+c.dataset.v;syncChips();draw(true)}));
 syncChips();
@@ -79,7 +79,7 @@ const rated=P.filter(o=>o.sc!=null).length;
 q('cnt').textContent=P.length?P.length+'곳 · 별점 '+rated+'곳':'';
 const m0=prior(),C=30;P.forEach(o=>{o.bs=o.sc==null?null:(o.sc*o.rc+m0*C)/(o.rc+C)});
 const k=S.k,by={bs:(p,r)=>((r.bs??-1)-(p.bs??-1))||(p.d-r.d),sc:(p,r)=>((r.sc??-1)-(p.sc??-1))||(r.rc-p.rc)||(p.d-r.d),d:(p,r)=>p.d-r.d,rc:(p,r)=>(r.rc-p.rc)||(p.d-r.d)}[k];
-cur=P.filter(o=>o.rc>=S.m&&o.d<=S.r).sort(by);
+cur=P.filter(o=>o.rc>=S.m&&o.d<=S.r&&(S.a||!o.ad)).sort(by);
 q('list').innerHTML=cur.map((o,i)=>'<div class=card data-i="'+i+'"><div class=rk style="background:'+col(o.sc)+'">'+(i+1)+'</div><div class=bd><div class=nm>'+esc(o.name)+(o.ad?'<span class=ad>광고</span>':'')+'</div><div class=ct>'+esc(o.cat||'음식점')+'</div><div class=mt><span class=rt style="background:'+col(o.sc)+'">★ '+fmt(o.sc)+'</span><span>리뷰 '+o.rc.toLocaleString()+'</span><span class=ds>'+fd(o.d)+' · 도보 '+o.w+'분</span></div></div><a class=go href="https://m.place.naver.com/restaurant/'+o.id+'/home" target=_blank>›</a></div>').join('')||'<div class=emp>'+(P.length?'조건에 맞는 곳이 없어요<br>반경이나 리뷰 조건을 바꿔보세요':'')+'</div>';
 q('list').querySelectorAll('.card').forEach(el=>el.addEventListener('click',e=>{if(e.target.closest('.go'))return;focus(+el.dataset.i);const g=el.querySelector('.go');g&&g.click()}));
 if(!ready)return;
@@ -93,15 +93,15 @@ o.mk=new ML.Marker({element:el}).setLngLat([o.x,o.y]).setPopup(new ML.Popup({off
 if(fit){const bb=new ML.LngLatBounds([mx,my],[mx,my]);cur.slice(0,10).forEach(o=>bb.extend([o.x,o.y]));map.fitBounds(bb,{padding:36,maxZoom:16,duration:0})}
 };
 const load=async()=>{
-const M=new Map();diag='';P=[];
-const add=s=>{for(const v of Object.values(s||{})){if(!(v&&v.name&&v.id&&v.x&&v.y&&'visitorReviewScore' in v))continue;const o=M.get(v.id);if(!o||(o.visitorReviewScore==null&&v.visitorReviewScore!=null)||(n(v.visitorReviewCount)>n(o.visitorReviewCount)&&v.visitorReviewScore!=null))M.set(v.id,v)}};
+const M=new Map(),NA=new Set();diag='';P=[];
+const add=s=>{for(const v of Object.values(s||{})){if(!(v&&v.name&&v.id&&v.x&&v.y&&'visitorReviewScore' in v))continue;if(!/Ad/.test(v.__typename))NA.add(v.id);const o=M.get(v.id);if(!o||(o.visitorReviewScore==null&&v.visitorReviewScore!=null)||(n(v.visitorReviewCount)>n(o.visitorReviewCount)&&v.visitorReviewScore!=null))M.set(v.id,v)}};
 const C=[[0,0],[0.012,0],[-0.012,0],[0,0.015],[0,-0.015],[0.009,0.011],[0.009,-0.011],[-0.009,0.011],[-0.009,-0.011]];
 const jobs=[[0,'음식점',1],[0,'음식점',71],[0,'음식점',141],[0,'맛집',1],[0,'맛집',71]];for(let c=1;c<C.length;c++)jobs.push([c,'음식점',1]);
 let done=0;
 const one=async([c,qq,st])=>{const x=(mx+C[c][1]).toFixed(6),y=(my+C[c][0]).toFixed(6);try{const t=await(await fetch(LU(x,y,qq,st),{credentials:'include'})).text();const s=parse(t);if(s)add(s);else diag+=' '+qq+st+':데이터없음'}catch(e){diag+=' '+qq+st+':'+e.message}done++;showLoad('근처 맛집 찾는 중',done+' / '+jobs.length+' · '+M.size+'곳 발견')};
 showLoad('근처 맛집 찾는 중','0 / '+jobs.length);
 for(let i=0;i<jobs.length;i+=3)await Promise.all(jobs.slice(i,i+3).map(one));
-P=[...M.values()].map(v=>({id:v.id,name:v.name,cat:v.category||'',sc:v.visitorReviewScore?n(v.visitorReviewScore):null,rc:n(v.visitorReviewCount),x:n(v.x),y:n(v.y),ad:/Ad/.test(v.__typename)}));
+P=[...M.values()].map(v=>({id:v.id,name:v.name,cat:v.category||'',sc:v.visitorReviewScore?n(v.visitorReviewScore):null,rc:n(v.visitorReviewCount),x:n(v.x),y:n(v.y),ad:!NA.has(v.id)}));
 recalc();info();sel=null;draw(true);
 if(!P.length){q('list').innerHTML='<div class=emp>가게를 못 찾았어요<br><small>'+esc(diag)+'</small></div>'}
 hideLoad();

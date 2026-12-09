@@ -12,12 +12,14 @@ import android.view.View;
 import android.webkit.GeolocationPermissions;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -30,6 +32,26 @@ public class MainActivity extends Activity {
     private TextView splash;
     private String script = "";
     private boolean clearOnNext = false;
+
+
+    private static final String[] AD_HOSTS = {
+            "ader.naver.com", "adcr.naver.com", "veta.naver.com", "tivan.naver.com",
+            "searchad-phinf.pstatic.net", "adimg.naver.com",
+            "doubleclick.net", "googlesyndication.com", "googleadservices.com", "google-analytics.com"
+    };
+
+    private static boolean isAd(Uri uri) {
+        String host = uri.getHost() == null ? "" : uri.getHost();
+        String path = uri.getPath() == null ? "" : uri.getPath();
+        for (String h : AD_HOSTS) {
+            if (host.equals(h) || host.endsWith("." + h)) return true;
+        }
+        return host.endsWith("pstatic.net") && path.startsWith("/tveta/");
+    }
+
+    private static WebResourceResponse empty() {
+        return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -61,6 +83,11 @@ public class MainActivity extends Activity {
 
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return isAd(request.getUrl()) ? empty() : super.shouldInterceptRequest(view, request);
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 String host = uri.getHost() == null ? "" : uri.getHost();
@@ -86,6 +113,11 @@ public class MainActivity extends Activity {
         });
 
         detail.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return isAd(request.getUrl()) ? empty() : super.shouldInterceptRequest(view, request);
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String scheme = request.getUrl().getScheme();
