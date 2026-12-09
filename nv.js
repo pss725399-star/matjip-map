@@ -29,7 +29,7 @@ b.innerHTML=`<style>
 #nvrate .ch{flex:none;border:1px solid #e3e5e8;background:#fff;color:#444;border-radius:16px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
 #nvrate .ch.on{background:#111;color:#fff;border-color:#111}
 #nvrate .mapw{position:relative;flex:none;height:36vh;background:#e9ecef}
-#nvrate iframe{display:block;width:100%;height:100%;border:0}
+#nvrate .maplibregl-popup-content{border-radius:12px;padding:10px 12px}#nvrate .mapc *{letter-spacing:normal}
 #nvrate .list{flex:1;overflow:auto;padding:10px 12px 24px;-webkit-overflow-scrolling:touch}
 #nvrate .card{display:flex;align-items:center;gap:12px;background:#fff;border-radius:14px;padding:12px 12px 12px 14px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.05);border:2px solid transparent;cursor:pointer}
 #nvrate .card.sel{border-color:#ff6b35}
@@ -49,14 +49,14 @@ b.innerHTML=`<style>
 #nvrate .ls{font-size:12px;color:#8b9096}
 @keyframes nvsp{to{transform:rotate(360deg)}}
 </style>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <div class=hd>
  <div class=top><div class=ttl>근처 맛집<small class=cnt></small></div><button class="ib rf" title="다시 찾기">⟳</button>${APP?'':'<button class="ib x" title="닫기">✕</button>'}</div>
  <div class=loc>내 위치 찾는 중...</div>
  <div class=row data-g=k><span class=ch data-v=bs>추천순</span><span class=ch data-v=sc>평점순</span><span class=ch data-v=d>가까운순</span><span class=ch data-v=rc>리뷰많은순</span></div>
  <div class=row><span class=lb>반경</span><span data-g=r style="display:flex;gap:6px"><span class=ch data-v=500>500m</span><span class=ch data-v=1000>1km</span><span class=ch data-v=2000>2km</span><span class=ch data-v=99999>전체</span></span><span class=lb>리뷰</span><span data-g=m style="display:flex;gap:6px"><span class=ch data-v=0>전체</span><span class=ch data-v=10>10+</span><span class=ch data-v=50>50+</span><span class=ch data-v=100>100+</span></span></div>
 </div>
-<div class=mapw><iframe class=f></iframe></div>
+<div class=mapw><div class=mapc style="position:absolute;inset:0"></div></div>
 <div class=list></div>
 <div class=ld><div class=sp></div><div class=lt>근처 맛집 찾는 중</div><div class=ls>내 위치 확인 중...</div></div>`;
 D.body.appendChild(b);
@@ -73,7 +73,7 @@ const info=()=>{q('loc').textContent='📍 '+src+(acc!=null?' · 오차 ±'+Math
 const recalc=()=>{P.forEach(o=>{o.d=hv(my,mx,o.y,o.x);o.w=Math.max(1,Math.round(o.d*1.3/70))})};
 const prior=()=>{const r=P.filter(o=>o.sc!=null);return r.length?r.reduce((a,o)=>a+o.sc,0)/r.length:4.3};
 const pop=o=>'<div style="font-family:sans-serif;min-width:150px"><b style="font-size:14px">'+esc(o.name)+'</b><br><span style="color:'+col(o.sc)+';font-weight:700">★ '+fmt(o.sc)+'</span> · 리뷰 '+o.rc.toLocaleString()+'<br>'+fd(o.d)+' · 도보 약 '+o.w+'분<br><a href="https://m.place.naver.com/restaurant/'+o.id+'/home" target=_blank style="color:#ff6b35;font-weight:700">네이버에서 보기 ›</a></div>';
-const focus=(i,fromMap)=>{sel=i;b.querySelectorAll('.card').forEach(c=>c.classList.toggle('sel',+c.dataset.i===i));const o=cur[i];if(!o)return;if(map&&!fromMap){map.flyTo([o.y,o.x],17,{duration:.5});o.mk&&o.mk.openPopup()}if(fromMap){const el=b.querySelector('.card[data-i="'+i+'"]');el&&el.scrollIntoView({behavior:'smooth',block:'center'})}};
+const focus=(i,fromMap)=>{sel=i;b.querySelectorAll('.card').forEach(c=>c.classList.toggle('sel',+c.dataset.i===i));const o=cur[i];if(!o)return;if(map&&!fromMap){map.flyTo({center:[o.x,o.y],zoom:16.5});MK.forEach(m=>{const pp=m.getPopup();pp&&pp.isOpen()&&m.togglePopup()});o.mk&&o.mk.togglePopup()}if(fromMap){const el=b.querySelector('.card[data-i="'+i+'"]');el&&el.scrollIntoView({behavior:'smooth',block:'center'})}};
 const draw=(fit)=>{
 const rated=P.filter(o=>o.sc!=null).length;
 q('cnt').textContent=P.length?P.length+'곳 · 별점 '+rated+'곳':'';
@@ -83,12 +83,14 @@ cur=P.filter(o=>o.rc>=S.m&&o.d<=S.r).sort(by);
 q('list').innerHTML=cur.map((o,i)=>'<div class=card data-i="'+i+'"><div class=rk style="background:'+col(o.sc)+'">'+(i+1)+'</div><div class=bd><div class=nm>'+esc(o.name)+(o.ad?'<span class=ad>광고</span>':'')+'</div><div class=ct>'+esc(o.cat||'음식점')+'</div><div class=mt><span class=rt style="background:'+col(o.sc)+'">★ '+fmt(o.sc)+'</span><span>리뷰 '+o.rc.toLocaleString()+'</span><span class=ds>'+fd(o.d)+' · 도보 '+o.w+'분</span></div></div><a class=go href="https://m.place.naver.com/restaurant/'+o.id+'/home" target=_blank>›</a></div>').join('')||'<div class=emp>'+(P.length?'조건에 맞는 곳이 없어요<br>반경이나 리뷰 조건을 바꿔보세요':'')+'</div>';
 q('list').querySelectorAll('.card').forEach(el=>el.addEventListener('click',e=>{if(e.target.closest('.go'))return;focus(+el.dataset.i)}));
 if(!ready)return;
-me.setLatLng([my,mx]);
+me.setLngLat([mx,my]);
 MK.forEach(m=>m.remove());MK=[];
-for(let i=cur.length-1;i>=0;i--){const o=cur[i],big=i<30,sz=big?28:22;
-const ic=ML.divIcon({className:'',iconSize:[sz,sz],iconAnchor:[sz/2,sz/2],popupAnchor:[0,-sz/2],html:'<div style="background:'+col(o.sc)+';color:#fff;border-radius:50%;width:'+sz+'px;height:'+sz+'px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font:800 '+(big?12:10)+'px sans-serif;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)">'+(i+1)+'</div>'});
-o.mk=ML.marker([o.y,o.x],{icon:ic,zIndexOffset:1000-i}).bindPopup(pop(o),{closeButton:false,maxWidth:240}).on('click',()=>focus(i,true)).addTo(map);MK.push(o.mk)}
-if(fit){const bb=ML.latLngBounds([[my,mx]]);cur.slice(0,10).forEach(o=>bb.extend([o.y,o.x]));map.fitBounds(bb,{padding:[36,36],maxZoom:17,animate:false})}
+const NM=Math.min(cur.length,40);
+for(let i=NM-1;i>=0;i--){const o=cur[i],big=i<10,sz=big?30:24,el=D.createElement('div');
+el.style.cssText='background:'+col(o.sc)+';color:#fff;border-radius:50%;width:'+sz+'px;height:'+sz+'px;display:flex;align-items:center;justify-content:center;font:800 '+(big?13:11)+'px sans-serif;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer';
+el.textContent=String(i+1);el.addEventListener('click',()=>focus(i,true));
+o.mk=new ML.Marker({element:el}).setLngLat([o.x,o.y]).setPopup(new ML.Popup({offset:16,closeButton:false,maxWidth:'240px'}).setHTML(pop(o))).addTo(map);MK.push(o.mk)}
+if(fit){const bb=new ML.LngLatBounds([mx,my],[mx,my]);cur.slice(0,10).forEach(o=>bb.extend([o.x,o.y]));map.fitBounds(bb,{padding:36,maxZoom:16,duration:0})}
 };
 const load=async()=>{
 const M=new Map();diag='';P=[];
@@ -107,15 +109,15 @@ hideLoad();
 try{const c=await geo();mx=c.longitude;my=c.latitude;acc=c.accuracy;src='현재 위치'}catch(e){const u=new URLSearchParams(location.search);mx=n(u.get('x'));my=n(u.get('y'));acc=null;src='위치 못 잡음('+e.message+')'}
 if(!mx||!my){showLoad('내 위치를 알 수 없어요','위치 권한을 켜고 다시 열어주세요');return}
 info();
-const f=q('f');
-f.onload=()=>{try{const fw=f.contentWindow;ML=fw.L;if(!ML||!ML.map)throw new Error('지도 라이브러리 로딩 안 됨');
-map=ML.map(fw.document.getElementById('m'),{zoomControl:false,attributionControl:true}).setView([my,mx],16);
-const T=[['https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',{subdomains:'abcd',maxZoom:20,tileSize:256,attribution:'© OpenStreetMap © CARTO'}],['https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}]];
-let ti=0,bad=0,ok=0,tl;const setT=()=>{if(tl)map.removeLayer(tl);bad=0;ok=0;tl=ML.tileLayer(T[ti][0],T[ti][1]).on('tileload',()=>ok++).on('tileerror',()=>{bad++;if(!ok&&bad>=4&&ti<T.length-1){ti++;setT()}}).addTo(map)};setT();
-me=ML.marker([my,mx],{interactive:false,zIndexOffset:2000,icon:ML.divIcon({className:'',iconSize:[24,24],iconAnchor:[12,12],html:'<div style="width:18px;height:18px;border-radius:50%;background:#3b82f6;border:3px solid #fff;box-shadow:0 0 0 6px rgba(59,130,246,.25),0 1px 4px rgba(0,0,0,.3)"></div>'})}).addTo(map);
-map.on('click',e=>{manual=true;mx=e.latlng.lng;my=e.latlng.lat;acc=null;src='직접 지정한 위치 (⟳ 누르면 여기서 다시 검색)';recalc();info();draw()});
-ready=true;draw(true)}catch(e){try{f.contentDocument.body.innerHTML='<div style="padding:20px;font:14px sans-serif;color:#888">지도 오류: '+esc(e.message)+'</div>'}catch(_){}}};
-f.srcdoc='<html><head><meta name=viewport content="width=device-width,initial-scale=1"><link rel=stylesheet href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><style>html,body{margin:0;padding:0;height:100%}#m{width:100%;height:100%;background:#f2efe9}.leaflet-popup-content-wrapper{border-radius:12px}</style></head><body><div id=m></div><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></'+'script></body></html>';
+const initMap=()=>{try{ML=W.maplibregl;if(!ML||!ML.Map)throw new Error('지도 라이브러리 로딩 안 됨');
+map=new ML.Map({container:q('mapc'),style:'https://tiles.openfreemap.org/styles/liberty',center:[mx,my],zoom:15,attributionControl:{compact:true},dragRotate:false,pitchWithRotate:false});
+map.touchZoomRotate.disableRotation();
+const dot=D.createElement('div');dot.style.cssText='width:18px;height:18px;border-radius:50%;background:#3b82f6;border:3px solid #fff;box-shadow:0 0 0 6px rgba(59,130,246,.25),0 1px 4px rgba(0,0,0,.3)';
+me=new ML.Marker({element:dot}).setLngLat([mx,my]).addTo(map);
+map.on('load',()=>{try{map.getStyle().layers.forEach(l=>{if(l.type==='symbol'&&l.layout&&l.layout['text-field'])map.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:ko'],['get','name']])})}catch(_){}});
+map.on('click',e=>{if(e.originalEvent&&e.originalEvent.target!==map.getCanvas())return;manual=true;mx=e.lngLat.lng;my=e.lngLat.lat;acc=null;src='직접 지정한 위치 (⟳ 누르면 여기서 다시 검색)';recalc();info();draw()});
+ready=true;draw(true)}catch(e){q('mapc').innerHTML='<div style="padding:20px;font-size:14px;color:#888">지도 오류: '+esc(e.message)+'</div>'}};
+if(W.maplibregl&&W.maplibregl.Map)initMap();else{const js=D.createElement('script');js.src='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js';js.onload=initMap;js.onerror=()=>{q('mapc').innerHTML='<div style="padding:20px;font-size:14px;color:#888">지도 로딩 실패 (목록은 정상)</div>'};D.head.appendChild(js)}
 q('rf').onclick=()=>load();
 const xb=q('x');if(xb)xb.onclick=()=>{b.remove();W.__nvw!=null&&G&&G.clearWatch(W.__nvw)};
 if(G)W.__nvw=G.watchPosition(p=>{if(manual)return;const c=p.coords;if(hv(my,mx,c.latitude,c.longitude)<10&&Math.abs((acc||0)-c.accuracy)<10)return;mx=c.longitude;my=c.latitude;acc=c.accuracy;src='현재 위치';recalc();info();draw()},()=>{},{enableHighAccuracy:true,maximumAge:0});
