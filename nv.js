@@ -106,6 +106,7 @@ try{const s0=await fetchS(mx.toFixed(6),my.toFixed(6),'음식점',1);capN=cnt(s0
 try{const s=await fetchS(mx.toFixed(6),my.toFixed(6),'음식점',1,box(mx,my));const it=cnt(s);if(it.length){const inn=it.filter(v=>{const x=n(v.x),y=n(v.y);return Math.abs(x-mx)<=HX*1.3&&Math.abs(y-my)<=HY*1.3}).length;bmode=inn/it.length>=0.8}if(s)add(s)}catch(e){}
 const jobs=[];
 if(bmode){for(let a=-2;a<=2;a++)for(let b2=-2;b2<=2;b2++){const cx=mx+b2*2*HX,cy=my+a*2*HY,bx=box(cx,cy);['음식점','술집'].forEach(qq=>jobs.push({x:cx.toFixed(6),y:cy.toFixed(6),qq,st:1,bx}))}
+const SX=0.00185,SY=0.0015;for(let i=0;i<6;i++)for(let j=0;j<6;j++){const cx=mx+(j-2.5)*2*SX,cy=my+(i-2.5)*2*SY;jobs.push({x:cx.toFixed(6),y:cy.toFixed(6),qq:'음식점',st:1,bx:[(cx-SX).toFixed(6),(cy-SY).toFixed(6),(cx+SX).toFixed(6),(cy+SY).toFixed(6)]})}
 [['카페',1],['카페',71],['맛집',1]].forEach(([qq,st])=>jobs.push({x:mx.toFixed(6),y:my.toFixed(6),qq,st}))}
 else{const C=[[0,0]],J=(c,qq,st)=>jobs.push({x:(mx+C[c][1]).toFixed(6),y:(my+C[c][0]).toFixed(6),qq,st});
 [['음식점',1],['음식점',71],['음식점',141],['맛집',1],['맛집',71],['술집',1],['술집',71],['분식',1],['분식',71],['카페',1],['카페',71],['식당',1],['식당',71]].forEach(([qq,st])=>J(0,qq,st));
