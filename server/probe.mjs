@@ -1,7 +1,7 @@
 // 깃허브 서버에서 네이버 목록을 끝까지 받을 수 있는지 시험
 import { chromium, devices } from 'playwright';
-const POINTS=[['반월당',128.5933,35.8656],['두류',128.5465,35.8456]];
-const QS=['음식점','술집'];
+const POINTS=[['두류',128.5465,35.8456]];
+const QS=['음식점'];
 const hv=(a,b,c,d)=>{const r=Math.PI/180,h=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 12742000*Math.asin(Math.sqrt(h))};
 const num=v=>parseFloat(String(v??'').replace(/,/g,''))||0;
 const walk=(o,f,d=0)=>{if(!o||typeof o!=='object'||d>40)return;f(o);for(const k in o)walk(o[k],f,d+1)};
@@ -12,7 +12,8 @@ console.log('SERVER_IP',ip);
 const ALL=new Map();
 for(const [pn,X,Y] of POINTS){for(const Q of QS){
   const page=await ctx.newPage();const t0=Date.now();let pages=0,bad=[],got=0;const seen=new Set();
-  page.on('response',async r=>{const u=r.url();if(!/graphql/.test(u))return;const pd=r.request().postData()||'';if(!/getRestaurants|placeList/.test(pd))return;
+  const gq=[];page.on('requestfailed',r=>{if(/graphql/.test(r.url()))gq.push('FAIL '+(r.failure()||{}).errorText)});
+  page.on('response',async r=>{const u=r.url();if(!/graphql/.test(u))return;{const pd0=r.request().postData()||'';const op=(/"operationName":"(\w+)"/.exec(pd0)||[])[1];gq.push(r.status()+' '+op+' '+((/"start":(\d+)/.exec(pd0)||[])[1]||''))}const pd=r.request().postData()||'';if(!/getRestaurants|placeList/.test(pd))return;
     if(r.status()!==200){bad.push(r.status());return}
     try{const j=await r.json();const arr=[];walk(j,o=>{if(o.id&&o.name&&(o.x||o.y)&&!Array.isArray(o))arr.push(o)});pages++;
       for(const o of arr){if(seen.has(o.id))continue;seen.add(o.id);ALL.set(o.id,{n:o.name,x:num(o.x),y:num(o.y),rc:num(o.visitorReviewCount),sc:o.visitorReviewScore})}
@@ -31,6 +32,10 @@ for(const [pn,X,Y] of POINTS){for(const Q of QS){
     if(pages>last){last=pages;idle=0}else idle++;
     if(bad.length>=3)break;
   }
+  console.log('GQ '+JSON.stringify(gq));
+  console.log('TEXT '+JSON.stringify((await page.evaluate(()=>document.body.innerText).catch(()=>'')).slice(0,400)));
+  console.log('SH '+(await page.evaluate(()=>[document.documentElement.scrollHeight,innerHeight,scrollY].join(',')).catch(()=>'')));
+  await page.screenshot({path:'shot.png'}).catch(()=>{});
   const ds=[...seen].map(id=>{const o=ALL.get(id);return hv(Y,X,o.y,o.x)}).sort((a,b)=>a-b);
   console.log(`RESULT ${pn}/${Q}: http=${status} title="${title}" ssr=${ssr} captcha=${cap} pages=${pages} places=${seen.size} bad=${JSON.stringify(bad)} scrolls=${k} sec=${Math.round((Date.now()-t0)/1000)} within1km=${ds.filter(d=>d<=1000).length} max=${Math.round(ds[ds.length-1]||0)}m`);
   await page.close();
