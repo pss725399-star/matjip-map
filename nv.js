@@ -72,6 +72,8 @@ const S={k:'rc',r:99999,m:10,c:'전체'};
 const CATS=['전체','음식점','술집','분식','카페'];
 const cg=o=>{const c=o.cat||'',nm=o.name||'';if(/카페|디저트|베이커리|케이크|커피|빙수|아이스크림|찻집|전통차|도넛|와플|제과|마카롱|젤라또/.test(c))return '카페';if(/호프|펍|pub|맥주|비어|beer/i.test(nm+' '+c))return '술집';if(/술집|주점|이자카야|포차|포장마차|와인|칵테일|막걸리|전통주|오뎅바|(^|,)\s*바\s*(,|$)|bar/i.test(c))return '술집';if(/분식|떡볶이|김밥|순대|라면|토스트|핫도그|어묵/.test(c))return '분식';return '음식점'};
 {const vv=b.querySelector('.ver');if(vv)vv.onclick=()=>{W.__nvdbg=!W.__nvdbg;info()}}
+q('list').addEventListener('click',e=>{const el=e.target.closest('.card');if(!el||e.target.closest('.go'))return;focus(+el.dataset.i);const g=el.querySelector('.go');g&&g.click()});
+q('list').addEventListener('scroll',()=>{const L=q('list');if(LN<cur.length&&L.scrollTop+L.clientHeight>L.scrollHeight-800)more()},{passive:true});
 q('tabs').addEventListener('click',e=>{const t=e.target.closest('.tb');if(!t)return;S.c=t.dataset.v;draw(true)});
 const syncChips=()=>{b.querySelectorAll('[data-g]').forEach(g=>{const key=g.dataset.g;g.querySelectorAll('.ch').forEach(c=>c.classList.toggle('on',String(S[key])===c.dataset.v))})};
 b.querySelectorAll('[data-g]').forEach(g=>g.addEventListener('click',e=>{const c=e.target.closest('.ch');if(!c)return;const key=g.dataset.g;S[key]=key==='k'?c.dataset.v:+c.dataset.v;syncChips();draw(true)}));
@@ -90,10 +92,10 @@ if(W.__nvdbg){e.textContent=full;e.style.display='block'}else if(pr.length){e.te
 const recalc=()=>{P.forEach(o=>{o.d=hv(my,mx,o.y,o.x);o.w=Math.max(1,Math.round(o.d*1.3/70))})};
 const prior=()=>{const r=P.filter(o=>o.sc!=null);return r.length?r.reduce((a,o)=>a+o.sc,0)/r.length:4.3};
 const pop=o=>'<div style="font-family:sans-serif;min-width:150px"><b style="font-size:14px">'+esc(o.name)+'</b><br><span style="color:'+col(o.sc)+';font-weight:700">★ '+fmt(o.sc)+'</span> · 리뷰 '+o.rc.toLocaleString()+'<br>'+fd(o.d)+' · 도보 약 '+o.w+'분<br><a href="https://m.place.naver.com/restaurant/'+o.id+'/home" target=_blank style="color:#ff6b35;font-weight:700">네이버에서 보기 ›</a></div>';
-const focus=(i,fromMap)=>{sel=i;b.querySelectorAll('.card').forEach(c=>c.classList.toggle('sel',+c.dataset.i===i));const o=cur[i];if(!o)return;if(map&&!fromMap){map.flyTo({center:[o.x,o.y],zoom:16.5});MK.forEach(m=>{const pp=m.getPopup();pp&&pp.isOpen()&&m.togglePopup()});o.mk&&o.mk.togglePopup()}if(fromMap){const el=b.querySelector('.card[data-i="'+i+'"]');el&&el.scrollIntoView({behavior:'smooth',block:'center'})}};
+const focus=(i,fromMap)=>{sel=i;b.querySelectorAll('.card').forEach(c=>c.classList.toggle('sel',+c.dataset.i===i));const o=cur[i];if(!o)return;if(map&&!fromMap){map.flyTo({center:[o.x,o.y],zoom:16.5});MK.forEach(m=>{const pp=m.getPopup();pp&&pp.isOpen()&&m.togglePopup()});o.mk&&o.mk.togglePopup()}if(fromMap){if(i>=LN)more(i+20);const el=b.querySelector('.card[data-i="'+i+'"]');el&&el.scrollIntoView({behavior:'smooth',block:'center'})}};
 const markers=()=>{if(!ready)return;me.setLngLat([gx||mx,gy||my]);MK.forEach(m=>m.remove());MK=[];
 const z=map.getZoom(),bb=map.getBounds(),show=[];
-cur.forEach((o,i)=>{if(i<40||(z>=15.5&&show.length<250&&o.x>=bb.getWest()&&o.x<=bb.getEast()&&o.y>=bb.getSouth()&&o.y<=bb.getNorth()))show.push(i)});
+cur.forEach((o,i)=>{if(i<40||(z>=15.5&&show.length<150&&o.x>=bb.getWest()&&o.x<=bb.getEast()&&o.y>=bb.getSouth()&&o.y<=bb.getNorth()))show.push(i)});
 for(let t=show.length-1;t>=0;t--){const i=show[t],o=cur[i],big=i<10,sz=big?30:i<40?24:i<999?22:28,el=D.createElement('div');
 el.style.cssText='background:'+col(o.sc)+';color:#fff;border-radius:50%;width:'+sz+'px;height:'+sz+'px;display:flex;align-items:center;justify-content:center;font:800 '+(big?13:i<99?11:9)+'px sans-serif;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer';
 el.textContent=String(i+1);el.addEventListener('click',()=>focus(i,true));
@@ -110,6 +112,8 @@ for(const qq of ['음식점','술집'])await Promise.all(cells.map(async bx=>{le
 VB.push([W0,S0,E0,N0]);vsBusy=false;const add=P.length-before;
 if(add){recalc();draw(false)}else markers();
 toast(add?'이 영역에서 '+add+'곳 추가':'이 영역은 새로 찾은 곳이 없어요')};
+let LN=100;const cardH=(o,i)=>'<div class=card data-i="'+i+'"><div class=rk style="background:'+col(o.sc)+'">'+(i+1)+'</div><div class=bd><div class=nm>'+esc(o.name)+(o.ad?'<span class=ad>광고</span>':'')+'</div><div class=ct>'+esc(o.cat||'음식점')+'</div><div class=mt><span class=rt style="background:'+col(o.sc)+'">★ '+fmt(o.sc)+'</span><span>리뷰 '+o.rc.toLocaleString()+'</span><span class=ds>'+fd(o.d)+' · 도보 '+o.w+'분</span></div></div><a class=go href="https://m.place.naver.com/restaurant/'+o.id+'/home" target=_blank>›</a></div>';
+const more=n=>{const L=q('list');const to=Math.min(cur.length,Math.max(n||0,LN+100));if(to<=LN)return;L.insertAdjacentHTML('beforeend',cur.slice(LN,to).map((o,k)=>cardH(o,LN+k)).join(''));LN=to;if(sel!=null){const el=L.querySelector('.card[data-i="'+sel+'"]');el&&el.classList.add('sel')}};
 const draw=(fit)=>{
 const rated=P.filter(o=>o.sc!=null).length;
 q('cnt').textContent=P.length?P.length+'곳 · 별점 '+rated+'곳'+bgTxt:'';
@@ -119,8 +123,7 @@ P.forEach(o=>{if(!o.g)o.g=cg(o)});
 const base=P.filter(o=>o.rc>=S.m&&o.d<=S.r),cc={전체:base.length};base.forEach(o=>cc[o.g]=(cc[o.g]||0)+1);
 q('tabs').innerHTML=CATS.map(c=>'<span class="tb'+(S.c===c?' on':'')+'" data-v="'+c+'">'+c+'<small>'+(cc[c]||0)+'</small></span>').join('');
 cur=term?P.filter(o=>o.name.replace(/\s/g,'').includes(term.replace(/\s/g,''))).sort((p,r)=>p.d-r.d):base.filter(o=>S.c==='전체'||o.g===S.c).sort(by);
-q('list').innerHTML=cur.map((o,i)=>'<div class=card data-i="'+i+'"><div class=rk style="background:'+col(o.sc)+'">'+(i+1)+'</div><div class=bd><div class=nm>'+esc(o.name)+(o.ad?'<span class=ad>광고</span>':'')+'</div><div class=ct>'+esc(o.cat||'음식점')+'</div><div class=mt><span class=rt style="background:'+col(o.sc)+'">★ '+fmt(o.sc)+'</span><span>리뷰 '+o.rc.toLocaleString()+'</span><span class=ds>'+fd(o.d)+' · 도보 '+o.w+'분</span></div></div><a class=go href="https://m.place.naver.com/restaurant/'+o.id+'/home" target=_blank>›</a></div>').join('')||'<div class=emp>'+(term?'"'+esc(term)+'" 근처에서 못 찾았어요':P.length?'조건에 맞는 곳이 없어요<br>반경이나 리뷰 조건을 바꿔보세요':'')+'</div>';
-q('list').querySelectorAll('.card').forEach(el=>el.addEventListener('click',e=>{if(e.target.closest('.go'))return;focus(+el.dataset.i);const g=el.querySelector('.go');g&&g.click()}));
+const LS=100;if(fit||LN<LS)LN=LS;q('list').innerHTML=cur.slice(0,LN).map(cardH).join('')||'<div class=emp>'+(term?'"'+esc(term)+'" 근처에서 못 찾았어요':P.length?'조건에 맞는 곳이 없어요<br>반경이나 리뷰 조건을 바꿔보세요':'')+'</div>';
 if(!ready)return;
 markers();
 if(fit){const bb=new ML.LngLatBounds([mx,my],[mx,my]);cur.filter(o=>o.d<=2500).slice(0,10).forEach(o=>bb.extend([o.x,o.y]));map.fitBounds(bb,{padding:36,maxZoom:16,duration:0})}
@@ -212,7 +215,7 @@ const loadC=force=>{GEN++;term='';q('si').value='';bmode=false;VB=[];
  cx0=mx;cy0=my;colSt={};colErr=false;colSeen=new Set();colDirty=false;colRun=true;bgTxt=' · 받는 중';
  const haveNear=P.some(o=>hv(my,mx,o.y,o.x)<1500);
  if(haveNear){colShown=true;recalc();sel=null;draw(true);hideLoad();toast('이 지역 새로 받는 중...')}else{colShown=false;showLoad('맛집 목록 받는 중','네이버 목록 여는 중...')}
- clearInterval(colTimer);colTimer=setInterval(()=>{if(!colRun){clearInterval(colTimer);return}if(colDirty&&colShown&&Date.now()-lastTouch>1500)colPaint(false);else if(colShown)setCnt()},1500);
+ clearInterval(colTimer);colTimer=setInterval(()=>{if(!colRun){clearInterval(colTimer);return}if(colDirty&&colShown&&Date.now()-lastTouch>1500)colPaint(false);else if(colShown)setCnt()},3000);
  clearTimeout(colKill);colKill=setTimeout(()=>{if(colRun){try{W.MatjipApp.stop()}catch(_){}colErr=true;W.__nvColDone()}},270000);
  info();
  try{W.MatjipApp.collect(mx.toFixed(6),my.toFixed(6),CQ)}catch(e){colErr=true;colSt.앱={e:e.message};W.__nvColDone()}};
