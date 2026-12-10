@@ -47,6 +47,7 @@ b.innerHTML=`<style>
 #nvrate .meb{position:absolute;right:12px;bottom:34px;width:44px;height:44px;border-radius:22px;border:0;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;z-index:3;cursor:pointer}
 #nvrate .tabs{display:flex;gap:16px;margin-top:10px;border-bottom:1px solid #eceef0;overflow-x:auto;scrollbar-width:none}#nvrate .tabs::-webkit-scrollbar{display:none}#nvrate .tb{flex:none;padding:6px 0 8px;font-size:15px;font-weight:600;color:#8b9096;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer;white-space:nowrap}#nvrate .tb small{font-size:12px;font-weight:500;margin-left:3px;color:#b0b4b9}#nvrate .tb.on{color:#d85a30;border-bottom-color:#d85a30;font-weight:800}#nvrate .tb.on small{color:#e8957a}
 #nvrate .arb{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);z-index:3;border:0;border-radius:20px;background:#ff6b35;color:#fff;font-size:14px;font-weight:700;padding:10px 16px;box-shadow:0 2px 8px rgba(0,0,0,.3);white-space:nowrap;cursor:pointer}
+#nvrate .maplibregl-ctrl-attrib{opacity:.55;transform:scale(.8);transform-origin:right bottom}
 #nvrate .emp{text-align:center;color:#8b9096;font-size:14px;padding:40px 0}
 #nvrate .ld{position:absolute;inset:0;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:5}
 #nvrate .sp{width:38px;height:38px;border-radius:50%;border:4px solid #ffe2d6;border-top-color:#ff6b35;animation:nvsp 0.9s linear infinite}
@@ -76,7 +77,7 @@ q('list').addEventListener('click',e=>{const el=e.target.closest('.card');if(!el
 q('list').addEventListener('scroll',()=>{const L=q('list');if(LN<cur.length&&L.scrollTop+L.clientHeight>L.scrollHeight-800)more()},{passive:true});
 q('tabs').addEventListener('click',e=>{const t=e.target.closest('.tb');if(!t)return;S.c=t.dataset.v;draw(true)});
 const syncChips=()=>{b.querySelectorAll('[data-g]').forEach(g=>{const key=g.dataset.g;g.querySelectorAll('.ch').forEach(c=>c.classList.toggle('on',String(S[key])===c.dataset.v))})};
-b.querySelectorAll('[data-g]').forEach(g=>g.addEventListener('click',e=>{const c=e.target.closest('.ch');if(!c)return;const key=g.dataset.g;S[key]=key==='k'?c.dataset.v:+c.dataset.v;syncChips();draw(true)}));
+b.querySelectorAll('[data-g]').forEach(g=>g.addEventListener('click',e=>{const c=e.target.closest('.ch');if(!c)return;const key=g.dataset.g;if(key==='r')autoRad=false;S[key]=key==='k'?c.dataset.v:+c.dataset.v;syncChips();draw(true)}));
 syncChips();
 
 let term='',pg2=0,bmode=false,maxK=0,capN=0,VB=[],mx=0,my=0,acc=null,src='',P=[],diag='',ML,map,me,MK=[],manual=false,gx=0,gy=0,uMove=false,sel=null,cur=[],ready=false,GEN=0,FR={},pend=[],blockUntil=0,blocked=false,bgRun=false,bgTxt='',lx=null,ly=null,lT=0,lastTouch=0,cf=0,TOT=0,DONE=0;const M=new Map(),NA=new Set();
@@ -89,7 +90,7 @@ if(W.__nvdbg){e.textContent=full+' · 저장 지역 '+ST.areas.length+'곳';e.st
 const e=q('loc'),full='📍 '+src+(acc!=null?' · 오차 ±'+Math.round(acc)+'m':'')+' · 네이버 최대 '+capN+'곳'+(bmode?' · 영역검색 ON · 칸당 최대 '+maxK+'곳':' · 영역검색 OFF')+' · 2페이지 +'+pg2+'곳'+(diag?' · 실패 '+diag:'')+(pend.length?' · 남은 검색 '+pend.length:'')+(blocked?' · 차단됨':'');
 const pr=[];if(/못/.test(src))pr.push('위치를 못 잡았어요');if(blocked)pr.push('네이버가 잠시 막았어요 · 1분쯤 뒤 ⟳');else if(pend.length)pr.push('일부 검색 실패 · ⟳ 누르면 실패한 것만 다시');
 if(W.__nvdbg){e.textContent=full;e.style.display='block'}else if(pr.length){e.textContent='⚠ '+pr.join(' · ');e.style.display='block'}else e.style.display='none'};
-const recalc=()=>{P.forEach(o=>{o.d=hv(my,mx,o.y,o.x);o.w=Math.max(1,Math.round(o.d*1.3/70))})};
+let autoRad=true;const recalc=()=>{P.forEach(o=>{o.d=hv(my,mx,o.y,o.x);o.w=Math.max(1,Math.round(o.d*1.3/70))});if(autoRad){S.r=P.filter(o=>o.d<=500&&o.rc>=S.m).length<10?1000:500;syncChips()}};
 const prior=()=>{const r=P.filter(o=>o.sc!=null);return r.length?r.reduce((a,o)=>a+o.sc,0)/r.length:4.3};
 const pop=o=>'<div style="font-family:sans-serif;min-width:150px"><b style="font-size:14px">'+esc(o.name)+'</b><br><span style="color:'+col(o.sc)+';font-weight:700">★ '+fmt(o.sc)+'</span> · 리뷰 '+o.rc.toLocaleString()+'<br>'+fd(o.d)+' · 도보 약 '+o.w+'분<br><a href="https://m.place.naver.com/restaurant/'+o.id+'/home" target=_blank style="color:#ff6b35;font-weight:700">네이버에서 보기 ›</a></div>';
 const focus=(i,fromMap)=>{sel=i;b.querySelectorAll('.card').forEach(c=>c.classList.toggle('sel',+c.dataset.i===i));const o=cur[i];if(!o)return;if(map&&!fromMap){map.flyTo({center:[o.x,o.y],zoom:16.5});MK.forEach(m=>{const pp=m.getPopup();pp&&pp.isOpen()&&m.togglePopup()});o.mk&&o.mk.togglePopup()}if(fromMap){if(i>=LN)more(i+20);const el=b.querySelector('.card[data-i="'+i+'"]');el&&el.scrollIntoView({behavior:'smooth',block:'center'})}};
@@ -227,7 +228,7 @@ map=new ML.Map({container:q('mapc'),style:'https://tiles.openfreemap.org/styles/
 map.touchZoomRotate.disableRotation();
 const dot=D.createElement('div');dot.style.cssText='width:18px;height:18px;border-radius:50%;background:#3b82f6;border:3px solid #fff;box-shadow:0 0 0 6px rgba(59,130,246,.25),0 1px 4px rgba(0,0,0,.3)';
 me=new ML.Marker({element:dot}).setLngLat([gx||mx,gy||my]).addTo(map);
-map.on('load',()=>{try{map.getStyle().layers.forEach(l=>{if(l.type==='symbol'&&l.layout&&l.layout['text-field'])map.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:ko'],['get','name']])})}catch(_){}});
+const attrFold=()=>{const e=b.querySelector('.maplibregl-ctrl-attrib');if(!e||e.__nvo)return;e.__nvo=1;let tap=0;e.addEventListener('click',()=>{tap=Date.now()},true);const f=()=>{if(Date.now()-tap<5000)return;if(e.classList.contains('maplibregl-compact-show')||e.hasAttribute('open')){e.classList.remove('maplibregl-compact-show');e.removeAttribute('open')}};f();new MutationObserver(f).observe(e,{attributes:true,attributeFilter:['class','open']})};attrFold();map.on('load',()=>{attrFold();try{map.getStyle().layers.forEach(l=>{if(l.type==='symbol'&&l.layout&&l.layout['text-field'])map.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:ko'],['get','name']])})}catch(_){}});
 
 let vsT=null;map.on('movestart',e=>{if(e&&e.originalEvent)uMove=true});map.on('moveend',()=>{clearTimeout(vsT);vsT=setTimeout(()=>{markers();vsearch()},500);if(APPC&&uMove){uMove=false;const c=map.getCenter();q('arb').style.display=(!colRun&&hv(my,mx,c.lat,c.lng)>400)?'block':'none'}});
 ready=true;draw(true)}catch(e){q('mapc').innerHTML='<div style="padding:20px;font-size:14px;color:#888">지도 오류: '+esc(e.message)+'</div>'}};
@@ -239,8 +240,8 @@ try{const tx=await(await fetch(LU(mx.toFixed(6),my.toFixed(6),t,1),{credentials:
 for(const v of Object.values(st||{})){if(!(v&&v.name&&v.id&&v.x&&v.y&&'visitorReviewScore' in v))continue;if(have.has(v.id)){const o=P.find(z=>z.id===v.id);if(o&&o.sc==null&&v.visitorReviewScore)o.sc=n(v.visitorReviewScore);continue}have.add(v.id);P.push(toObj(v))}}catch(_){}
 recalc();sel=null;draw(true);hideLoad()});
 q('si').addEventListener('input',()=>{if(!q('si').value.trim()&&term){term='';draw(true)}});
-q('arb').onclick=()=>{if(!map)return;if(colRun){toast('지금 받는 중이에요');return}const c=map.getCenter();manual=true;mx=c.lng;my=c.lat;acc=null;src='선택한 위치';q('arb').style.display='none';recalc();info();loadC(false);setTimeout(()=>{if(!colRun)toast('이 지역 기준 · ◎ 누르면 내 위치로')},300)};
-q('meb').onclick=async()=>{manual=false;q('arb').style.display='none';if(gx){mx=gx;my=gy;src='현재 위치'}else{toast('내 위치 찾는 중...',true);try{const c=await geo();mx=gx=c.longitude;my=gy=c.latitude;acc=c.accuracy;src='현재 위치'}catch(_){}}recalc();info();draw(false);if(APPC&&!colRun){const a=nearArea(mx,my);if(!a||a.err||Date.now()-a.t>86400000)setTimeout(()=>loadC(false),600)}if(map)map.flyTo({center:[mx,my],zoom:Math.max(map.getZoom(),15.5)});toast('내 위치로 이동했어요')};
+q('arb').onclick=()=>{if(!map)return;if(colRun){toast('지금 받는 중이에요');return}const c=map.getCenter();manual=true;autoRad=true;mx=c.lng;my=c.lat;acc=null;src='선택한 위치';q('arb').style.display='none';recalc();info();loadC(false);setTimeout(()=>{if(!colRun)toast('이 지역 기준 · ◎ 누르면 내 위치로')},300)};
+q('meb').onclick=async()=>{manual=false;autoRad=true;q('arb').style.display='none';if(gx){mx=gx;my=gy;src='현재 위치'}else{toast('내 위치 찾는 중...',true);try{const c=await geo();mx=gx=c.longitude;my=gy=c.latitude;acc=c.accuracy;src='현재 위치'}catch(_){}}recalc();info();draw(true);if(APPC&&!colRun){const a=nearArea(mx,my);if(!a||a.err||Date.now()-a.t>86400000)setTimeout(()=>loadC(false),600)}if(map)map.flyTo({center:[mx,my],zoom:Math.max(map.getZoom(),15.5)});toast('내 위치로 이동했어요')};
 q('rf').onclick=()=>{if(APPC){term='';q('si').value='';if(colRun){toast('지금 받는 중이에요 · '+P.length+'곳');return}
 if(colT&&Date.now()-colT<120000&&cx0!=null&&hv(my,mx,cy0,cx0)<300){recalc();info();draw(false);toast('방금 받았어요 · 거리만 새로 계산했어요');return}
 loadC(true);return}
