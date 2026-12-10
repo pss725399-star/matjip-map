@@ -1,0 +1,36 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.matjip.probe'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.matjip.probe'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1'
+    }
+
+    signingConfigs {
+        fixed {
+            storeFile file('../../android/matjip.keystore')
+            storePassword 'matjip123'
+            keyAlias 'matjip'
+            keyPassword 'matjip123'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.fixed
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
