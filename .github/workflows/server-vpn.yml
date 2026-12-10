@@ -1,0 +1,60 @@
+name: server-vpn
+on:
+  push:
+    branches: [main]
+    paths: ['server/probe2.mjs', '.github/workflows/server-vpn.yml']
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install
+        working-directory: server
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq openvpn >/dev/null
+          npm init -y >/dev/null && npm i playwright@1.49.1 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+      - name: KR VPN list
+        working-directory: server
+        run: |
+          curl -s --max-time 40 https://www.vpngate.net/api/iphone/ -o list.csv || echo "list fail"
+          python3 - <<'PY'
+          import csv, base64
+          def num(x):
+              try: return int(x)
+              except Exception: return 0
+          lines=[l for l in open("list.csv",encoding="utf-8",errors="ignore").read().splitlines() if l and not l.startswith("*")]
+          rd=csv.reader(lines);next(rd)
+          kr=[r for r in rd if len(r)>=15 and r[6]=="KR"]
+          fast=[r for r in kr if num(r[4])>=20000000]
+          pool=fast if len(fast)>=5 else kr
+          pool.sort(key=lambda r:(num(r[3]) or 9999,-num(r[2])))
+          print("KR servers:",len(kr),"fast:",len(fast))
+          for i,r in enumerate(pool[:15]):
+              open("kr_%02d.ovpn"%i,"wb").write(base64.b64decode(r[14]))
+              print(i,r[1],"ping",r[3],"speed",num(r[4])//1000000,"Mbps")
+          PY
+      - name: Connect and probe
+        working-directory: server
+        run: |
+          HOSTS="m.place.naver.com api.place.naver.com pcmap.place.naver.com pcmap-api.place.naver.com place.naver.com nid.naver.com www.naver.com"
+          ok_any=0
+          for f in kr_*.ovpn; do
+            echo "=== try $f"
+            sudo pkill openvpn || true; sleep 1; sudo rm -f vpn.log
+            sudo openvpn --config "$f" --route-nopull --data-ciphers "AES-256-GCM:AES-128-GCM:AES-256-CBC:AES-128-CBC" --data-ciphers-fallback AES-128-CBC --connect-timeout 15 --daemon --log vpn.log || true
+            ok=0; for i in $(seq 1 25); do if sudo grep -q "Initialization Sequence Completed" vpn.log 2>/dev/null; then ok=1; break; fi; sleep 1; done
+            if [ "$ok" != 1 ]; then echo "connect fail"; continue; fi
+            for h in $HOSTS; do for ip in $(getent ahostsv4 $h | awk '{print $1}' | sort -u); do sudo ip route add "$ip" dev tun0 2>/dev/null || true; done; done
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 -A "Mozilla/5.0 (Linux; Android 13) Mobile" "https://m.place.naver.com/restaurant/list?query=%EC%9D%8C%EC%8B%9D%EC%A0%90&x=128.5465&y=35.8456")
+            t=$(curl -s -o /dev/null -w "%{time_total}" --max-time 15 https://m.place.naver.com/ )
+            echo "CHECK http=$code time=$t"
+            if [ "$code" = "200" ]; then ok_any=1; echo "USING $f"; timeout 1500 node probe2.mjs; break; fi
+          done
+          sudo pkill openvpn || true
+          if [ "$ok_any" != 1 ]; then echo "NO_VPN_WORKED"; exit 1; fi

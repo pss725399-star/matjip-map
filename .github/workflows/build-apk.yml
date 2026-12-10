@@ -3,7 +3,7 @@ name: build-apk
 on:
   push:
     branches: [main]
-    paths-ignore: ['probe/**', 'server/**', '.github/workflows/build-probe.yml', '.github/workflows/server-probe.yml']
+    paths-ignore: ['probe/**', 'server/**', '.github/workflows/build-probe.yml', '.github/workflows/server-probe.yml', '.github/workflows/server-vpn.yml']
   workflow_dispatch:
 
 permissions:

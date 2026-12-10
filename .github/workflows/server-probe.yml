@@ -2,7 +2,7 @@ name: server-probe
 on:
   push:
     branches: [main]
-    paths: ['server/**', '.github/workflows/server-probe.yml']
+    paths: ['server/probe.mjs', 'server/net.mjs', '.github/workflows/server-probe.yml']
   workflow_dispatch:
 jobs:
   probe:
