@@ -35,7 +35,7 @@ jobs:
           pool=fast if len(fast)>=5 else kr
           pool.sort(key=lambda r:(num(r[3]) or 9999,-num(r[2])))
           print("KR servers:",len(kr),"fast:",len(fast))
-          for i,r in enumerate(pool[:15]):
+          for i,r in enumerate(pool[:26]):
               open("kr_%02d.ovpn"%i,"wb").write(base64.b64decode(r[14]))
               print(i,r[1],"ping",r[3],"speed",num(r[4])//1000000,"Mbps")
           PY
@@ -45,6 +45,7 @@ jobs:
           HOSTS="m.place.naver.com api.place.naver.com pcmap.place.naver.com pcmap-api.place.naver.com place.naver.com nid.naver.com www.naver.com"
           ok_any=0
           for f in kr_*.ovpn; do
+            [ -f "$f" ] || continue
             echo "=== try $f"
             sudo pkill openvpn || true; sleep 1; sudo rm -f vpn.log
             sudo openvpn --config "$f" --route-nopull --data-ciphers "AES-256-GCM:AES-128-GCM:AES-256-CBC:AES-128-CBC" --data-ciphers-fallback AES-128-CBC --connect-timeout 15 --daemon --log vpn.log || true
@@ -52,9 +53,11 @@ jobs:
             if [ "$ok" != 1 ]; then echo "connect fail"; continue; fi
             for h in $HOSTS; do for ip in $(getent ahostsv4 $h | awk '{print $1}' | sort -u); do sudo ip route add "$ip" dev tun0 2>/dev/null || true; done; done
             code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 -A "Mozilla/5.0 (Linux; Android 13) Mobile" "https://m.place.naver.com/restaurant/list?query=%EC%9D%8C%EC%8B%9D%EC%A0%90&x=128.5465&y=35.8456")
-            t=$(curl -s -o /dev/null -w "%{time_total}" --max-time 15 https://m.place.naver.com/ )
-            echo "CHECK http=$code time=$t"
-            if [ "$code" = "200" ]; then ok_any=1; echo "USING $f"; timeout 1500 node probe2.mjs; break; fi
+            acode=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 -X OPTIONS -H "Origin: https://m.place.naver.com" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: content-type" https://api.place.naver.com/graphql)
+            aip=$(getent ahostsv4 api.place.naver.com | awk '{print $1}' | head -1); rt=$(ip route get $aip | head -1)
+            myip=$(curl -s --max-time 10 --interface tun0 https://api.ipify.org || echo ?)
+            echo "CHECK page=$code api=$acode vpnip=$myip route=[$rt]"
+            if [ "$code" = "200" ] && [ "$acode" != "429" ]; then ok_any=1; echo "USING $f"; timeout 1500 node probe2.mjs; break; fi
           done
           sudo pkill openvpn || true
           if [ "$ok_any" != 1 ]; then echo "NO_VPN_WORKED"; exit 1; fi

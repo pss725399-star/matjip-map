@@ -10,7 +10,7 @@ const br=await chromium.launch();
 const ctx=await br.newContext({...devices['Pixel 7'],locale:'ko-KR',timezoneId:'Asia/Seoul'});
 for(const [name,bx,Q] of TESTS){
   const page=await ctx.newPage();const t0=Date.now();let pages=0;const bad=[],seen=new Map(),bodies=[];
-  page.on('requestfailed',r=>{if(/graphql/.test(r.url()))bad.push('FAIL')});
+  page.on('requestfailed',r=>{if(/graphql/.test(r.url()))bad.push('FAIL:'+((r.failure()||{}).errorText||''))});
   page.on('response',async r=>{if(!/graphql/.test(r.url()))return;const pd=r.request().postData()||'';if(!/getRestaurants|placeList/.test(pd))return;
     if(r.status()!==200){bad.push(r.status());return}
     try{const j=await r.json();const arr=[];walk(j,o=>{if(o.id&&o.name&&(o.x||o.y)&&!Array.isArray(o))arr.push(o)});pages++;if(bodies.length<1)bodies.push(pd.slice(0,400));
