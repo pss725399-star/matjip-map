@@ -79,7 +79,10 @@ syncChips();
 let term='',pg2=0,bmode=false,maxK=0,capN=0,VB=[],mx=0,my=0,acc=null,src='',P=[],diag='',ML,map,me,MK=[],manual=false,sel=null,cur=[],ready=false,GEN=0,FR={},pend=[],blockUntil=0,blocked=false,bgRun=false,bgTxt='',lx=null,ly=null,lT=0,lastTouch=0,cf=0,TOT=0,DONE=0;const M=new Map(),NA=new Set();
 const showLoad=(t,s)=>{const l=q('ld');l.style.display='flex';l.querySelector('.lt').textContent=t;l.querySelector('.ls').textContent=s||''};
 const hideLoad=()=>{q('ld').style.display='none'};
-const info=()=>{const e=q('loc'),full='📍 '+src+(acc!=null?' · 오차 ±'+Math.round(acc)+'m':'')+' · 네이버 최대 '+capN+'곳'+(bmode?' · 영역검색 ON · 칸당 최대 '+maxK+'곳':' · 영역검색 OFF')+' · 2페이지 +'+pg2+'곳'+(diag?' · 실패 '+diag:'')+(pend.length?' · 남은 검색 '+pend.length:'')+(blocked?' · 차단됨':'');
+const info=()=>{if(typeof APPC!=='undefined'&&APPC){const e=q('loc');const full='📍 '+src+(acc!=null?' · 오차 ±'+Math.round(acc)+'m':'')+(colT?' · '+ago(colT)+' 받음':'')+' · '+(Object.entries(colSt).map(([k,v])=>k+' '+(v.n||0)+'곳/'+(v.p||0)+'p'+(v.e?'('+v.e+')':'')).join(', ')||'저장된 목록');
+const pr=[];if(/못/.test(src))pr.push('위치를 못 잡았어요');if(colErr&&!colRun)pr.push('일부 목록 못 받음 · ⟳ 다시');if(!colRun&&cx0!=null&&hv(my,mx,cy0,cx0)>1000)pr.push('1km 넘게 이동했어요 · ⟳ 누르면 새로 받아요');
+if(W.__nvdbg){e.textContent=full;e.style.display='block'}else if(pr.length){e.textContent='⚠ '+pr.join(' · ');e.style.display='block'}else e.style.display='none';return}
+const e=q('loc'),full='📍 '+src+(acc!=null?' · 오차 ±'+Math.round(acc)+'m':'')+' · 네이버 최대 '+capN+'곳'+(bmode?' · 영역검색 ON · 칸당 최대 '+maxK+'곳':' · 영역검색 OFF')+' · 2페이지 +'+pg2+'곳'+(diag?' · 실패 '+diag:'')+(pend.length?' · 남은 검색 '+pend.length:'')+(blocked?' · 차단됨':'');
 const pr=[];if(/못/.test(src))pr.push('위치를 못 잡았어요');if(blocked)pr.push('네이버가 잠시 막았어요 · 1분쯤 뒤 ⟳');else if(pend.length)pr.push('일부 검색 실패 · ⟳ 누르면 실패한 것만 다시');
 if(W.__nvdbg){e.textContent=full;e.style.display='block'}else if(pr.length){e.textContent='⚠ '+pr.join(' · ');e.style.display='block'}else e.style.display='none'};
 const recalc=()=>{P.forEach(o=>{o.d=hv(my,mx,o.y,o.x);o.w=Math.max(1,Math.round(o.d*1.3/70))})};
@@ -176,6 +179,39 @@ const resume=async quiet=>{clearTimeout(arT);const g=++GEN;const list=pend.splic
 const ui=quiet?()=>{bgTxt=' · 이어서 찾는 중 '+DONE+'/'+TOT;setCnt()}:()=>showLoad('놓친 검색 다시 하는 중',DONE+' / '+TOT+' · '+M.size+'곳');if(quiet)bgRun=true;info();ui();
 await run(g,list,quiet?700:400,quiet?1:2,ui);if(g!==GEN)return;bgRun=false;bgTxt='';syncP();recalc();info();draw(false);hideLoad();
 toast(blocked?'네이버가 또 막았어요 · 1분쯤 뒤 다시':pend.length?'아직 '+pend.length+'개 실패 · 잠시 뒤 다시 ⟳':'다시 찾기 완료 · '+(P.length-bp)+'곳 추가')};
+
+// ===== 앱: 뒤에서 네이버 목록을 끝까지 받아 저장해 두고 보여주기 =====
+const APPC=!!(APP&&W.MatjipApp&&W.MatjipApp.collect);
+const CK='nvcache2',CQ='음식점,술집,카페';
+let colRun=false,colT=0,cx0=null,cy0=null,colSt={},colErr=false,colDirty=false,colShown=false,colTimer=null,colKill=null,colSeen=new Set(),colKeep=false;
+const cacheSave=()=>{try{localStorage.setItem(CK,JSON.stringify({v:1,x:cx0,y:cy0,t:colT,err:colErr?1:0,items:P.map(o=>[o.id,o.name,o.cat,o.x,o.y,o.rc,o.sc,o.ad?1:0])}))}catch(_){}};
+const cacheLoad=()=>{try{const c=JSON.parse(localStorage.getItem(CK)||'null');return c&&c.v===1&&Array.isArray(c.items)&&c.items.length?c:null}catch(_){return null}};
+const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'방금':m<60?m+'분 전':Math.round(m/60)+'시간 전'};
+const colPaint=first=>{colDirty=false;recalc();if(first){colShown=true;hideLoad();sel=null;draw(true)}else draw(false)};
+W.__nvColPush=(qq,js)=>{if(!colRun)return;let arr;try{arr=JSON.parse(js)}catch(_){return}const ix=new Map(P.map(o=>[o.id,o]));
+ for(const v of arr){colSeen.add(v.id);const o=ix.get(v.id);if(o){o.rc=v.rc;if(v.sc!=null)o.sc=v.sc;o.ad=!!(o.ad&&v.ad);if(!o.cat)o.cat=v.cat}else{const nw={id:v.id,name:v.name,cat:v.cat,x:v.x,y:v.y,rc:v.rc,sc:v.sc,ad:!!v.ad};P.push(nw);ix.set(v.id,nw)}}
+ colDirty=true;if(!colShown&&P.length>=30)colPaint(true)};
+W.__nvColStat=(qq,pages,nn,err)=>{if(!colRun)return;const o=colSt[qq]||{};if(pages>=0)o.p=pages;if(nn>=0)o.n=nn;if(err)o.e=err;if(pages===-1&&!err)o.e='실패';colSt[qq]=o;if(o.e)colErr=true;
+ if(!colShown)showLoad('근처 맛집 받는 중',qq+' '+(o.n||0)+'곳 받음');info()};
+W.__nvColDone=()=>{if(!colRun)return;colRun=false;clearInterval(colTimer);clearTimeout(colKill);bgTxt='';
+ const ok=!colErr&&colSeen.size>=50;if(colKeep&&ok)P=P.filter(o=>colSeen.has(o.id));
+ if(colSeen.size){colT=Date.now();cacheSave()}
+ recalc();info();if(!colShown){colShown=true;hideLoad();sel=null;draw(true)}else draw(false);
+ if(!P.length)q('list').innerHTML='<div class=emp>네이버 목록을 못 받았어요<br>잠시 뒤 ⟳ 눌러주세요</div>';
+ toast(!colSeen.size?'목록을 못 받았어요 · ⟳ 다시':colErr?'근처 '+P.length+'곳 받음 · 일부는 못 받았어요':'근처 '+P.length+'곳 다 받았어요')};
+const loadC=force=>{GEN++;term='';q('si').value='';bmode=false;VB=[];
+ const c=cacheLoad();const near=c&&hv(my,mx,c.y,c.x)<1000;
+ if(!force&&near&&!c.err&&Date.now()-c.t<86400000){P=c.items.map(a=>({id:a[0],name:a[1],cat:a[2],x:a[3],y:a[4],rc:a[5],sc:a[6],ad:!!a[7]}));cx0=c.x;cy0=c.y;colT=c.t;colSt={};colErr=false;recalc();info();sel=null;draw(true);hideLoad();return}
+ colKeep=false;
+ if(P.length&&cx0!=null&&hv(my,mx,cy0,cx0)<1000)colKeep=true;
+ else if(near){P=c.items.map(a=>({id:a[0],name:a[1],cat:a[2],x:a[3],y:a[4],rc:a[5],sc:a[6],ad:!!a[7]}));colKeep=true}
+ else P=[];
+ cx0=mx;cy0=my;colSt={};colErr=false;colSeen=new Set();colDirty=false;colRun=true;bgTxt=' · 새로 받는 중';
+ if(colKeep){colShown=true;recalc();sel=null;draw(true);hideLoad();toast('목록 새로 받는 중...')}else{colShown=false;showLoad('근처 맛집 받는 중','네이버 목록 여는 중...')}
+ clearInterval(colTimer);colTimer=setInterval(()=>{if(!colRun){clearInterval(colTimer);return}if(colDirty&&colShown&&Date.now()-lastTouch>1500)colPaint(false);else if(colShown)setCnt()},1500);
+ clearTimeout(colKill);colKill=setTimeout(()=>{if(colRun){try{W.MatjipApp.stop()}catch(_){}colErr=true;W.__nvColDone()}},270000);
+ info();
+ try{W.MatjipApp.collect(mx.toFixed(6),my.toFixed(6),CQ)}catch(e){colErr=true;colSt.앱={e:e.message};W.__nvColDone()}};
 try{const c=await geo();mx=c.longitude;my=c.latitude;acc=c.accuracy;src='현재 위치'}catch(e){const u=new URLSearchParams(location.search);mx=n(u.get('x'));my=n(u.get('y'));acc=null;src='위치 못 잡음('+e.message+')'}
 if(!mx||!my){showLoad('내 위치를 알 수 없어요','위치 권한을 켜고 다시 열어주세요');return}
 info();
@@ -197,14 +233,17 @@ for(const v of Object.values(st||{})){if(!(v&&v.name&&v.id&&v.x&&v.y&&'visitorRe
 recalc();sel=null;draw(true);hideLoad()});
 q('si').addEventListener('input',()=>{if(!q('si').value.trim()&&term){term='';draw(true)}});
 q('meb').onclick=async()=>{manual=false;toast('내 위치 찾는 중...',true);try{const c=await geo();mx=c.longitude;my=c.latitude;acc=c.accuracy;src='현재 위치'}catch(_){}recalc();info();draw(false);if(map)map.flyTo({center:[mx,my],zoom:Math.max(map.getZoom(),15.5)});toast('내 위치로 이동했어요')};
-q('rf').onclick=()=>{term='';q('si').value='';const near=lx!=null&&P.length&&hv(my,mx,ly,lx)<200&&Date.now()-lT<1800000;
+q('rf').onclick=()=>{if(APPC){term='';q('si').value='';if(colRun){toast('지금 받는 중이에요 · '+P.length+'곳');return}
+if(colT&&Date.now()-colT<120000&&cx0!=null&&hv(my,mx,cy0,cx0)<300){recalc();info();draw(false);toast('방금 받았어요 · 거리만 새로 계산했어요');return}
+loadC(true);return}
+term='';q('si').value='';const near=lx!=null&&P.length&&hv(my,mx,ly,lx)<200&&Date.now()-lT<1800000;
 if(Date.now()<blockUntil){if(near){recalc();draw(false)}toast('네이버가 잠시 막았어요 · '+Math.ceil((blockUntil-Date.now())/1000)+'초 뒤 다시 눌러주세요');return}
 if(near&&bgRun){recalc();info();draw(false);toast('작은 가게 아직 찾는 중 · 거리만 새로 계산했어요');return}
 if(near&&pend.length){resume();return}
 if(near){recalc();info();draw(false);toast('같은 자리라 목록은 그대로 · 거리만 새로 계산했어요');return}
 load()};
-W.addEventListener('touchstart',()=>{lastTouch=Date.now()},{passive:true,capture:true});W.addEventListener('scroll',()=>{lastTouch=Date.now()},{passive:true,capture:true});
+W.addEventListener('touchstart',e=>{if(!(e.target&&e.target.closest&&e.target.closest('.mapw')))lastTouch=Date.now()},{passive:true,capture:true});W.addEventListener('scroll',()=>{lastTouch=Date.now()},{passive:true,capture:true});
 const xb=q('x');if(xb)xb.onclick=()=>{b.remove();W.__nvw!=null&&G&&G.clearWatch(W.__nvw)};
 if(G)W.__nvw=G.watchPosition(p=>{if(manual)return;const c=p.coords;if(hv(my,mx,c.latitude,c.longitude)<10&&Math.abs((acc||0)-c.accuracy)<10)return;mx=c.longitude;my=c.latitude;acc=c.accuracy;src='현재 위치';recalc();info();draw()},()=>{},{enableHighAccuracy:true,maximumAge:0});
-await load();
+if(APPC)loadC(false);else await load();
 })()

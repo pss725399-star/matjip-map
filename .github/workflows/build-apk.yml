@@ -28,6 +28,7 @@ jobs:
         run: |
           mkdir -p android/app/src/main/assets
           cp nv.js android/app/src/main/assets/nv.js
+          cp col.js android/app/src/main/assets/col.js
 
       - name: Build APK
         working-directory: android

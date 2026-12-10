@@ -16,6 +16,9 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.webkit.JavascriptInterface;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.GeolocationPermissions;
@@ -46,6 +49,16 @@ public class MainActivity extends Activity {
     private WebView detail;
     private TextView splash;
     private String script = "";
+    private String colScript = "";
+    private WebView colView;
+    private FrameLayout rootView;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private String[] colQs = new String[0];
+    private int colIdx = -1;
+    private String colX = "", colY = "";
+    private boolean colRunning = false;
+    private int colGen = 0;
+    private Runnable colTimeout = null;
     private boolean clearOnNext = false;
     private static final String REL = "https://github.com/pss725399-star/matjip-map/releases/download/app/";
     private long dlId = -1;
@@ -80,6 +93,7 @@ public class MainActivity extends Activity {
 
         FrameLayout root = new FrameLayout(this);
         web = new WebView(this);
+        rootView = root;
         root.addView(web);
 
         detail = new WebView(this);
@@ -97,6 +111,8 @@ public class MainActivity extends Activity {
         setContentView(root);
 
         script = readAsset("nv.js");
+        colScript = readAsset("col.js");
+        web.addJavascriptInterface(new AppBridge(), "MatjipApp");
         setupWebView(web);
         setupWebView(detail);
 
@@ -373,11 +389,170 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        stopCollect();
         try {
             if (dlReceiver != null) unregisterReceiver(dlReceiver);
         } catch (Exception ignored) {
         }
         super.onDestroy();
+    }
+
+    // ---------- 뒤에서 네이버 목록 받기 ----------
+    private void makeColView() {
+        if (colView != null) {
+            try {
+                rootView.removeView(colView);
+                colView.destroy();
+            } catch (Exception ignored) {
+            }
+        }
+        colView = new WebView(this);
+        WebSettings s = colView.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setBlockNetworkImage(true);
+        s.setSupportMultipleWindows(false);
+        colView.addJavascriptInterface(new ColBridge(), "Col");
+        colView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail d) {
+                if (view == colView) {
+                    colView = null;
+                    try {
+                        rootView.removeView(view);
+                        view.destroy();
+                    } catch (Exception ignored) {
+                    }
+                    if (colRunning) colFinishOne(colGen, "멈춤");
+                }
+                return true;
+            }
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return isAd(request.getUrl()) ? empty() : super.shouldInterceptRequest(view, request);
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                String host = uri.getHost() == null ? "" : uri.getHost();
+                String path = uri.getPath() == null ? "" : uri.getPath();
+                return !(host.endsWith("place.naver.com") && path.contains("/list"));
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (!colRunning || view != colView || colIdx < 0 || colIdx >= colQs.length) return;
+                if (url != null && url.contains("place.naver.com") && url.contains("/list")) {
+                    view.evaluateJavascript("window.__COLQ=" + JSONObject.quote(colQs[colIdx]) + ";" + colScript, null);
+                }
+            }
+        });
+        // 화면 뒤(맨 아래)에 깔아서 사용자에게는 안 보이게
+        rootView.addView(colView, 0, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    private void startCollect(String x, String y, String qs) {
+        stopCollect();
+        colGen++;
+        colX = x;
+        colY = y;
+        colQs = qs.split(",");
+        colIdx = -1;
+        colRunning = true;
+        makeColView();
+        colNext(colGen);
+    }
+
+    private void colNext(int gen) {
+        if (gen != colGen || !colRunning) return;
+        colIdx++;
+        if (colTimeout != null) handler.removeCallbacks(colTimeout);
+        if (colIdx >= colQs.length) {
+            colRunning = false;
+            if (colView != null) colView.loadUrl("about:blank");
+            web.evaluateJavascript("window.__nvColDone&&window.__nvColDone()", null);
+            return;
+        }
+        if (colView == null) makeColView();
+        final String q = colQs[colIdx];
+        try {
+            colView.loadUrl("https://m.place.naver.com/restaurant/list?query="
+                    + java.net.URLEncoder.encode(q, "UTF-8") + "&x=" + colX + "&y=" + colY);
+        } catch (Exception e) {
+            colFinishOne(gen, "주소오류");
+            return;
+        }
+        colTimeout = () -> colFinishOne(gen, "시간초과");
+        handler.postDelayed(colTimeout, 75000);
+    }
+
+    private void colFinishOne(int gen, String err) {
+        if (gen != colGen || !colRunning || colIdx < 0 || colIdx >= colQs.length) return;
+        String q = colQs[colIdx];
+        web.evaluateJavascript("window.__nvColStat&&window.__nvColStat(" + JSONObject.quote(q) + ",-1,-1,"
+                + JSONObject.quote(err == null ? "" : err) + ")", null);
+        colNext(gen);
+    }
+
+    private void stopCollect() {
+        colRunning = false;
+        colGen++;
+        if (colTimeout != null) handler.removeCallbacks(colTimeout);
+        if (colView != null) {
+            try {
+                colView.stopLoading();
+                colView.loadUrl("about:blank");
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private boolean isCurrentQ(String q) {
+        return colRunning && colIdx >= 0 && colIdx < colQs.length && colQs[colIdx].equals(q);
+    }
+
+    class AppBridge {
+        @JavascriptInterface
+        public void collect(String x, String y, String qs) {
+            runOnUiThread(() -> startCollect(x, y, qs));
+        }
+
+        @JavascriptInterface
+        public void stop() {
+            runOnUiThread(MainActivity.this::stopCollect);
+        }
+    }
+
+    class ColBridge {
+        @JavascriptInterface
+        public void push(String q, String json) {
+            final String js = "window.__nvColPush&&window.__nvColPush(" + JSONObject.quote(q) + "," + JSONObject.quote(json) + ")";
+            runOnUiThread(() -> {
+                if (isCurrentQ(q)) web.evaluateJavascript(js, null);
+            });
+        }
+
+        @JavascriptInterface
+        public void stat(String q, int pages, int n) {
+            runOnUiThread(() -> {
+                if (isCurrentQ(q)) web.evaluateJavascript("window.__nvColStat&&window.__nvColStat("
+                        + JSONObject.quote(q) + "," + pages + "," + n + ",'')", null);
+            });
+        }
+
+        @JavascriptInterface
+        public void done(String q, int pages, int n, String err) {
+            final int gen = colGen;
+            runOnUiThread(() -> {
+                if (!isCurrentQ(q) || gen != colGen) return;
+                web.evaluateJavascript("window.__nvColStat&&window.__nvColStat(" + JSONObject.quote(q) + ","
+                        + pages + "," + n + "," + JSONObject.quote(err == null ? "" : err) + ")", null);
+                colNext(gen);
+            });
+        }
     }
 
     private String versionName() {
