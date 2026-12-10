@@ -29,7 +29,7 @@ b.innerHTML=`<style>
 #nvrate .lb{font-size:12px;color:#8b9096;flex:none;margin:0 2px 0 4px}
 #nvrate .ch{flex:none;border:1px solid #e3e5e8;background:#fff;color:#444;border-radius:16px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
 #nvrate .ch.on{background:#111;color:#fff;border-color:#111}
-#nvrate .mapw{position:relative;flex:none;height:36vh;background:#e9ecef}
+#nvrate .mapw{position:relative;flex:none;height:27vh;background:#e9ecef}
 #nvrate .maplibregl-popup-content{border-radius:12px;padding:10px 12px}#nvrate .mapc *{letter-spacing:normal}
 #nvrate .list{flex:1;overflow:auto;padding:10px 12px 24px;-webkit-overflow-scrolling:touch}
 #nvrate .card{display:flex;align-items:center;gap:12px;background:#fff;border-radius:14px;padding:12px 12px 12px 14px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.05);border:2px solid transparent;cursor:pointer}
@@ -45,6 +45,7 @@ b.innerHTML=`<style>
 #nvrate .go{flex:none;width:34px;height:34px;border-radius:17px;background:#fff4ee;color:#ff6b35;font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center;text-decoration:none}
 #nvrate .tst{display:none;position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(17,17,17,.82);color:#fff;font-size:13px;font-weight:600;padding:7px 14px;border-radius:16px;z-index:3;white-space:nowrap;pointer-events:none}
 #nvrate .meb{position:absolute;right:12px;bottom:34px;width:44px;height:44px;border-radius:22px;border:0;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;z-index:3;cursor:pointer}
+#nvrate .tabs{display:flex;gap:16px;margin-top:10px;border-bottom:1px solid #eceef0;overflow-x:auto;scrollbar-width:none}#nvrate .tabs::-webkit-scrollbar{display:none}#nvrate .tb{flex:none;padding:6px 0 8px;font-size:15px;font-weight:600;color:#8b9096;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer;white-space:nowrap}#nvrate .tb small{font-size:12px;font-weight:500;margin-left:3px;color:#b0b4b9}#nvrate .tb.on{color:#d85a30;border-bottom-color:#d85a30;font-weight:800}#nvrate .tb.on small{color:#e8957a}
 #nvrate .emp{text-align:center;color:#8b9096;font-size:14px;padding:40px 0}
 #nvrate .ld{position:absolute;inset:0;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:5}
 #nvrate .sp{width:38px;height:38px;border-radius:50%;border:4px solid #ffe2d6;border-top-color:#ff6b35;animation:nvsp 0.9s linear infinite}
@@ -54,10 +55,11 @@ b.innerHTML=`<style>
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <div class=hd>
- <div class=top><div class=ttl>근처 맛집<small class=cnt></small>${W.__MATJIP_VER?'<small style="color:#b0b4b9;font-weight:500">v'+W.__MATJIP_VER+'</small>':''}</div><button class="ib rf" title="다시 찾기">⟳</button>${APP?'':'<button class="ib x" title="닫기">✕</button>'}</div>
- <div class=loc>내 위치 찾는 중...</div>
+ <div class=top><div class=ttl>근처 맛집<small class=cnt></small>${W.__MATJIP_VER?'<small class=ver style="color:#b0b4b9;font-weight:500;cursor:pointer">v'+W.__MATJIP_VER+'</small>':''}</div><button class="ib rf" title="다시 찾기">⟳</button>${APP?'':'<button class="ib x" title="닫기">✕</button>'}</div>
+ <div class=tabs></div>
+ <div class=loc style="display:none"></div>
  <form class=sr><input class=si type=search enterkeyhint=search placeholder="가게 이름 검색 (예: 복자갈비)"><button class=sb type=submit>검색</button></form>
- <div class=row data-g=k><span class=ch data-v=bs>추천순</span><span class=ch data-v=sc>평점순</span><span class=ch data-v=d>가까운순</span><span class=ch data-v=rc>리뷰많은순</span></div>
+ <div class=row data-g=k><span class=ch data-v=rc>리뷰많은순</span><span class=ch data-v=sc>평점순</span><span class=ch data-v=bs>추천순</span><span class=ch data-v=d>가까운순</span></div>
  <div class=row><span class=lb>반경</span><span data-g=r style="display:flex;gap:6px"><span class=ch data-v=500>500m</span><span class=ch data-v=1000>1km</span><span class=ch data-v=2000>2km</span><span class=ch data-v=99999>전체</span></span><span class=lb>리뷰</span><span data-g=m style="display:flex;gap:6px"><span class=ch data-v=0>전체</span><span class=ch data-v=10>10+</span><span class=ch data-v=50>50+</span><span class=ch data-v=100>100+</span></span></div>
 </div>
 <div class=mapw><div class=mapc style="position:absolute;inset:0"></div><div class=tst></div><button class=meb aria-label="내 위치"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2" fill="#3b82f6"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button></div>
@@ -65,7 +67,11 @@ b.innerHTML=`<style>
 <div class=ld><div class=sp></div><div class=lt>근처 맛집 찾는 중</div><div class=ls>내 위치 확인 중...</div></div>`;
 D.body.appendChild(b);
 const q=c=>b.querySelector('.'+c);
-const S={k:'rc',r:99999,m:10};
+const S={k:'rc',r:99999,m:10,c:'전체'};
+const CATS=['전체','음식점','술집','분식','카페'];
+const cg=o=>{const c=o.cat||'',nm=o.name||'';if(/카페|디저트|베이커리|케이크|커피|빙수|아이스크림|찻집|전통차|도넛|와플|제과|마카롱|젤라또/.test(c))return '카페';if(/호프|펍|pub|맥주|비어|beer/i.test(nm+' '+c))return '술집';if(/술집|주점|이자카야|포차|포장마차|와인|칵테일|막걸리|전통주|오뎅바|(^|,)\s*바\s*(,|$)|bar/i.test(c))return '술집';if(/분식|떡볶이|김밥|순대|라면|토스트|핫도그|어묵/.test(c))return '분식';return '음식점'};
+{const vv=b.querySelector('.ver');if(vv)vv.onclick=()=>{W.__nvdbg=!W.__nvdbg;info()}}
+q('tabs').addEventListener('click',e=>{const t=e.target.closest('.tb');if(!t)return;S.c=t.dataset.v;draw(true)});
 const syncChips=()=>{b.querySelectorAll('[data-g]').forEach(g=>{const key=g.dataset.g;g.querySelectorAll('.ch').forEach(c=>c.classList.toggle('on',String(S[key])===c.dataset.v))})};
 b.querySelectorAll('[data-g]').forEach(g=>g.addEventListener('click',e=>{const c=e.target.closest('.ch');if(!c)return;const key=g.dataset.g;S[key]=key==='k'?c.dataset.v:+c.dataset.v;syncChips();draw(true)}));
 syncChips();
@@ -73,7 +79,9 @@ syncChips();
 let term='',pg2=0,bmode=false,maxK=0,capN=0,VB=[],mx=0,my=0,acc=null,src='',P=[],diag='',ML,map,me,MK=[],manual=false,sel=null,cur=[],ready=false;
 const showLoad=(t,s)=>{const l=q('ld');l.style.display='flex';l.querySelector('.lt').textContent=t;l.querySelector('.ls').textContent=s||''};
 const hideLoad=()=>{q('ld').style.display='none'};
-const info=()=>{q('loc').textContent='📍 '+src+(acc!=null?' · 오차 ±'+Math.round(acc)+'m':'')+' · 네이버 최대 '+capN+'곳'+(bmode?' · 영역검색 ON · 칸당 최대 '+maxK+'곳':' · 영역검색 OFF')+' · 2페이지 +'+pg2+'곳'+(diag?' · 실패 '+diag.trim().split(' ').length+'건':'')};
+const info=()=>{const e=q('loc'),full='📍 '+src+(acc!=null?' · 오차 ±'+Math.round(acc)+'m':'')+' · 네이버 최대 '+capN+'곳'+(bmode?' · 영역검색 ON · 칸당 최대 '+maxK+'곳':' · 영역검색 OFF')+' · 2페이지 +'+pg2+'곳'+(diag?' · 실패 '+diag.trim().split(' ').length+'건':'');
+const pr=[];if(/못/.test(src))pr.push('위치를 못 잡았어요');if(diag)pr.push('일부 검색 실패 · ⟳ 눌러 다시 시도');
+if(W.__nvdbg){e.textContent=full;e.style.display='block'}else if(pr.length){e.textContent='⚠ '+pr.join(' · ');e.style.display='block'}else e.style.display='none'};
 const recalc=()=>{P.forEach(o=>{o.d=hv(my,mx,o.y,o.x);o.w=Math.max(1,Math.round(o.d*1.3/70))})};
 const prior=()=>{const r=P.filter(o=>o.sc!=null);return r.length?r.reduce((a,o)=>a+o.sc,0)/r.length:4.3};
 const pop=o=>'<div style="font-family:sans-serif;min-width:150px"><b style="font-size:14px">'+esc(o.name)+'</b><br><span style="color:'+col(o.sc)+';font-weight:700">★ '+fmt(o.sc)+'</span> · 리뷰 '+o.rc.toLocaleString()+'<br>'+fd(o.d)+' · 도보 약 '+o.w+'분<br><a href="https://m.place.naver.com/restaurant/'+o.id+'/home" target=_blank style="color:#ff6b35;font-weight:700">네이버에서 보기 ›</a></div>';
@@ -102,7 +110,10 @@ const rated=P.filter(o=>o.sc!=null).length;
 q('cnt').textContent=P.length?P.length+'곳 · 별점 '+rated+'곳':'';
 const m0=prior(),C=30;P.forEach(o=>{o.bs=o.sc==null?null:(o.sc*o.rc+m0*C)/(o.rc+C)});
 const k=S.k,by={bs:(p,r)=>((r.bs??-1)-(p.bs??-1))||(p.d-r.d),sc:(p,r)=>((r.sc??-1)-(p.sc??-1))||(r.rc-p.rc)||(p.d-r.d),d:(p,r)=>p.d-r.d,rc:(p,r)=>(r.rc-p.rc)||(p.d-r.d)}[k];
-cur=term?P.filter(o=>o.name.replace(/\s/g,'').includes(term.replace(/\s/g,''))).sort((p,r)=>p.d-r.d):P.filter(o=>o.rc>=S.m&&o.d<=S.r).sort(by);
+P.forEach(o=>{if(!o.g)o.g=cg(o)});
+const base=P.filter(o=>o.rc>=S.m&&o.d<=S.r),cc={전체:base.length};base.forEach(o=>cc[o.g]=(cc[o.g]||0)+1);
+q('tabs').innerHTML=CATS.map(c=>'<span class="tb'+(S.c===c?' on':'')+'" data-v="'+c+'">'+c+'<small>'+(cc[c]||0)+'</small></span>').join('');
+cur=term?P.filter(o=>o.name.replace(/\s/g,'').includes(term.replace(/\s/g,''))).sort((p,r)=>p.d-r.d):base.filter(o=>S.c==='전체'||o.g===S.c).sort(by);
 q('list').innerHTML=cur.map((o,i)=>'<div class=card data-i="'+i+'"><div class=rk style="background:'+col(o.sc)+'">'+(i+1)+'</div><div class=bd><div class=nm>'+esc(o.name)+(o.ad?'<span class=ad>광고</span>':'')+'</div><div class=ct>'+esc(o.cat||'음식점')+'</div><div class=mt><span class=rt style="background:'+col(o.sc)+'">★ '+fmt(o.sc)+'</span><span>리뷰 '+o.rc.toLocaleString()+'</span><span class=ds>'+fd(o.d)+' · 도보 '+o.w+'분</span></div></div><a class=go href="https://m.place.naver.com/restaurant/'+o.id+'/home" target=_blank>›</a></div>').join('')||'<div class=emp>'+(term?'"'+esc(term)+'" 근처에서 못 찾았어요':P.length?'조건에 맞는 곳이 없어요<br>반경이나 리뷰 조건을 바꿔보세요':'')+'</div>';
 q('list').querySelectorAll('.card').forEach(el=>el.addEventListener('click',e=>{if(e.target.closest('.go'))return;focus(+el.dataset.i);const g=el.querySelector('.go');g&&g.click()}));
 if(!ready)return;
