@@ -43,6 +43,7 @@ b.innerHTML=`<style>
 #nvrate .rt{font-weight:800;border-radius:8px;padding:2px 7px;color:#fff;font-size:13px}
 #nvrate .ds{font-weight:700;color:#111}
 #nvrate .go{flex:none;width:34px;height:34px;border-radius:17px;background:#fff4ee;color:#ff6b35;font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center;text-decoration:none}
+#nvrate .tst{display:none;position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(17,17,17,.82);color:#fff;font-size:13px;font-weight:600;padding:7px 14px;border-radius:16px;z-index:3;white-space:nowrap;pointer-events:none}
 #nvrate .emp{text-align:center;color:#8b9096;font-size:14px;padding:40px 0}
 #nvrate .ld{position:absolute;inset:0;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:5}
 #nvrate .sp{width:38px;height:38px;border-radius:50%;border:4px solid #ffe2d6;border-top-color:#ff6b35;animation:nvsp 0.9s linear infinite}
@@ -58,7 +59,7 @@ b.innerHTML=`<style>
  <div class=row data-g=k><span class=ch data-v=bs>추천순</span><span class=ch data-v=sc>평점순</span><span class=ch data-v=d>가까운순</span><span class=ch data-v=rc>리뷰많은순</span></div>
  <div class=row><span class=lb>반경</span><span data-g=r style="display:flex;gap:6px"><span class=ch data-v=500>500m</span><span class=ch data-v=1000>1km</span><span class=ch data-v=2000>2km</span><span class=ch data-v=99999>전체</span></span><span class=lb>리뷰</span><span data-g=m style="display:flex;gap:6px"><span class=ch data-v=0>전체</span><span class=ch data-v=10>10+</span><span class=ch data-v=50>50+</span><span class=ch data-v=100>100+</span></span></div>
 </div>
-<div class=mapw><div class=mapc style="position:absolute;inset:0"></div></div>
+<div class=mapw><div class=mapc style="position:absolute;inset:0"></div><div class=tst></div></div>
 <div class=list></div>
 <div class=ld><div class=sp></div><div class=lt>근처 맛집 찾는 중</div><div class=ls>내 위치 확인 중...</div></div>`;
 D.body.appendChild(b);
@@ -68,7 +69,7 @@ const syncChips=()=>{b.querySelectorAll('[data-g]').forEach(g=>{const key=g.data
 b.querySelectorAll('[data-g]').forEach(g=>g.addEventListener('click',e=>{const c=e.target.closest('.ch');if(!c)return;const key=g.dataset.g;S[key]=key==='k'?c.dataset.v:+c.dataset.v;syncChips();draw(true)}));
 syncChips();
 
-let term='',pg2=0,bmode=false,maxK=0,capN=0,mx=0,my=0,acc=null,src='',P=[],diag='',ML,map,me,MK=[],manual=false,sel=null,cur=[],ready=false;
+let term='',pg2=0,bmode=false,maxK=0,capN=0,VB=[],mx=0,my=0,acc=null,src='',P=[],diag='',ML,map,me,MK=[],manual=false,sel=null,cur=[],ready=false;
 const showLoad=(t,s)=>{const l=q('ld');l.style.display='flex';l.querySelector('.lt').textContent=t;l.querySelector('.ls').textContent=s||''};
 const hideLoad=()=>{q('ld').style.display='none'};
 const info=()=>{q('loc').textContent='📍 '+src+(acc!=null?' · 오차 ±'+Math.round(acc)+'m':'')+' · 네이버 최대 '+capN+'곳'+(bmode?' · 영역검색 ON · 칸당 최대 '+maxK+'곳':' · 영역검색 OFF')+' · 2페이지 +'+pg2+'곳'+(diag?' · 실패 '+diag.trim().split(' ').length+'건':'')+' · 지도 길게 눌러 위치 변경'};
@@ -76,6 +77,25 @@ const recalc=()=>{P.forEach(o=>{o.d=hv(my,mx,o.y,o.x);o.w=Math.max(1,Math.round(
 const prior=()=>{const r=P.filter(o=>o.sc!=null);return r.length?r.reduce((a,o)=>a+o.sc,0)/r.length:4.3};
 const pop=o=>'<div style="font-family:sans-serif;min-width:150px"><b style="font-size:14px">'+esc(o.name)+'</b><br><span style="color:'+col(o.sc)+';font-weight:700">★ '+fmt(o.sc)+'</span> · 리뷰 '+o.rc.toLocaleString()+'<br>'+fd(o.d)+' · 도보 약 '+o.w+'분<br><a href="https://m.place.naver.com/restaurant/'+o.id+'/home" target=_blank style="color:#ff6b35;font-weight:700">네이버에서 보기 ›</a></div>';
 const focus=(i,fromMap)=>{sel=i;b.querySelectorAll('.card').forEach(c=>c.classList.toggle('sel',+c.dataset.i===i));const o=cur[i];if(!o)return;if(map&&!fromMap){map.flyTo({center:[o.x,o.y],zoom:16.5});MK.forEach(m=>{const pp=m.getPopup();pp&&pp.isOpen()&&m.togglePopup()});o.mk&&o.mk.togglePopup()}if(fromMap){const el=b.querySelector('.card[data-i="'+i+'"]');el&&el.scrollIntoView({behavior:'smooth',block:'center'})}};
+const markers=()=>{if(!ready)return;me.setLngLat([mx,my]);MK.forEach(m=>m.remove());MK=[];
+const z=map.getZoom(),bb=map.getBounds(),show=[];
+cur.forEach((o,i)=>{if(i<40||(z>=15.5&&show.length<250&&o.x>=bb.getWest()&&o.x<=bb.getEast()&&o.y>=bb.getSouth()&&o.y<=bb.getNorth()))show.push(i)});
+for(let t=show.length-1;t>=0;t--){const i=show[t],o=cur[i],big=i<10,sz=big?30:i<40?24:i<999?22:28,el=D.createElement('div');
+el.style.cssText='background:'+col(o.sc)+';color:#fff;border-radius:50%;width:'+sz+'px;height:'+sz+'px;display:flex;align-items:center;justify-content:center;font:800 '+(big?13:i<99?11:9)+'px sans-serif;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer';
+el.textContent=String(i+1);el.addEventListener('click',()=>focus(i,true));
+o.mk=new ML.Marker({element:el}).setLngLat([o.x,o.y]).setPopup(new ML.Popup({offset:16,closeButton:false,maxWidth:'240px'}).setHTML(pop(o))).addTo(map);MK.push(o.mk)}};
+let tstT=null;const toast=(t,keep)=>{const e=q('tst');e.textContent=t;e.style.display='block';clearTimeout(tstT);if(!keep)tstT=setTimeout(()=>{e.style.display='none'},2500)};
+let vsBusy=false;
+const mergeV=it=>{let a=0;for(const v of it){const o=P.find(z=>z.id===v.id);if(o){if(o.sc==null&&v.visitorReviewScore)o.sc=n(v.visitorReviewScore)}else{P.push(toObj(v));a++}}return a};
+const vsearch=async()=>{if(!ready||!bmode||term||vsBusy)return;const z=map.getZoom();if(z<15.5)return;
+const b=map.getBounds(),W0=b.getWest(),S0=b.getSouth(),E0=b.getEast(),N0=b.getNorth();
+const ar=(E0-W0)*(N0-S0),cov=VB.reduce((m,v)=>Math.max(m,Math.max(0,Math.min(E0,v[2])-Math.max(W0,v[0]))*Math.max(0,Math.min(N0,v[3])-Math.max(S0,v[1]))/ar),0);if(cov>=0.8)return;
+vsBusy=true;toast('이 영역 찾는 중...',true);const before=P.length,nn=z<16.5?3:2,dx=(E0-W0)/nn,dy=(N0-S0)/nn,cells=[];
+for(let i=0;i<nn;i++)for(let j=0;j<nn;j++)cells.push([W0+j*dx,S0+i*dy,W0+(j+1)*dx,S0+(i+1)*dy]);
+for(const qq of ['음식점','술집'])await Promise.all(cells.map(async bx=>{let st=1,pg=0;while(pg<4){let s0=null;try{s0=await fetchS(((bx[0]+bx[2])/2).toFixed(6),((bx[1]+bx[3])/2).toFixed(6),qq,st,bx.map(v=>v.toFixed(6)))}catch(e){}const it=cnt(s0);mergeV(it);if(it.length&&it.length>=Math.max(10,capN)){st+=it.length;pg++}else break}}));
+VB.push([W0,S0,E0,N0]);vsBusy=false;const add=P.length-before;
+if(add){recalc();draw(false)}else markers();
+toast(add?'이 영역에서 '+add+'곳 추가':'이 영역은 새로 찾은 곳이 없어요')};
 const draw=(fit)=>{
 const rated=P.filter(o=>o.sc!=null).length;
 q('cnt').textContent=P.length?P.length+'곳 · 별점 '+rated+'곳':'';
@@ -85,20 +105,14 @@ cur=term?P.filter(o=>o.name.replace(/\s/g,'').includes(term.replace(/\s/g,''))).
 q('list').innerHTML=cur.map((o,i)=>'<div class=card data-i="'+i+'"><div class=rk style="background:'+col(o.sc)+'">'+(i+1)+'</div><div class=bd><div class=nm>'+esc(o.name)+(o.ad?'<span class=ad>광고</span>':'')+'</div><div class=ct>'+esc(o.cat||'음식점')+'</div><div class=mt><span class=rt style="background:'+col(o.sc)+'">★ '+fmt(o.sc)+'</span><span>리뷰 '+o.rc.toLocaleString()+'</span><span class=ds>'+fd(o.d)+' · 도보 '+o.w+'분</span></div></div><a class=go href="https://m.place.naver.com/restaurant/'+o.id+'/home" target=_blank>›</a></div>').join('')||'<div class=emp>'+(term?'"'+esc(term)+'" 근처에서 못 찾았어요':P.length?'조건에 맞는 곳이 없어요<br>반경이나 리뷰 조건을 바꿔보세요':'')+'</div>';
 q('list').querySelectorAll('.card').forEach(el=>el.addEventListener('click',e=>{if(e.target.closest('.go'))return;focus(+el.dataset.i);const g=el.querySelector('.go');g&&g.click()}));
 if(!ready)return;
-me.setLngLat([mx,my]);
-MK.forEach(m=>m.remove());MK=[];
-const NM=Math.min(cur.length,40);
-for(let i=NM-1;i>=0;i--){const o=cur[i],big=i<10,sz=big?30:24,el=D.createElement('div');
-el.style.cssText='background:'+col(o.sc)+';color:#fff;border-radius:50%;width:'+sz+'px;height:'+sz+'px;display:flex;align-items:center;justify-content:center;font:800 '+(big?13:11)+'px sans-serif;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer';
-el.textContent=String(i+1);el.addEventListener('click',()=>focus(i,true));
-o.mk=new ML.Marker({element:el}).setLngLat([o.x,o.y]).setPopup(new ML.Popup({offset:16,closeButton:false,maxWidth:'240px'}).setHTML(pop(o))).addTo(map);MK.push(o.mk)}
+markers();
 if(fit){const bb=new ML.LngLatBounds([mx,my],[mx,my]);cur.slice(0,10).forEach(o=>bb.extend([o.x,o.y]));map.fitBounds(bb,{padding:36,maxZoom:16,duration:0})}
 };
-const load=async()=>{
-const M=new Map(),NA=new Set();diag='';P=[];
-const add=s=>{for(const v of Object.values(s||{})){if(!(v&&v.name&&v.id&&v.x&&v.y&&'visitorReviewScore' in v))continue;if(!/Ad/.test(v.__typename))NA.add(v.id);const o=M.get(v.id);if(!o||(o.visitorReviewScore==null&&v.visitorReviewScore!=null)||(n(v.visitorReviewCount)>n(o.visitorReviewCount)&&v.visitorReviewScore!=null))M.set(v.id,v)}};
 const fetchS=async(x,y,qq,st,bx)=>{const r=await fetch(LU(x,y,qq,st)+(bx?'&bounds='+bx.join('%3B'):''),{credentials:'include'});if(r.ok===false)throw new Error('HTTP '+r.status);return parse(await r.text())};
 const cnt=s=>Object.values(s||{}).filter(v=>v&&v.id&&v.x&&v.y&&'visitorReviewScore' in v);
+const load=async()=>{
+const M=new Map(),NA=new Set();diag='';P=[];VB=[];
+const add=s=>{for(const v of Object.values(s||{})){if(!(v&&v.name&&v.id&&v.x&&v.y&&'visitorReviewScore' in v))continue;if(!/Ad/.test(v.__typename))NA.add(v.id);const o=M.get(v.id);if(!o||(o.visitorReviewScore==null&&v.visitorReviewScore!=null)||(n(v.visitorReviewCount)>n(o.visitorReviewCount)&&v.visitorReviewScore!=null))M.set(v.id,v)}};
 const HX=0.0039,HY=0.0032,box=(cx,cy)=>[(cx-HX).toFixed(6),(cy-HY).toFixed(6),(cx+HX).toFixed(6),(cy+HY).toFixed(6)];
 showLoad('근처 맛집 찾는 중','영역 검색 시험 중');
 bmode=false;capN=0;
@@ -142,6 +156,7 @@ cv.addEventListener('touchstart',e=>{clearTimeout(lp);lp=null;if(e.touches.lengt
 cv.addEventListener('touchmove',e=>{if(!lp)return;const t=e.touches[0];if(e.touches.length!==1||Math.abs(t.clientX-sx)>10||Math.abs(t.clientY-sy)>10){clearTimeout(lp);lp=null}},{passive:true});
 cv.addEventListener('touchend',()=>{clearTimeout(lp);lp=null});
 cv.addEventListener('touchcancel',()=>{clearTimeout(lp);lp=null});
+let vsT=null;map.on('moveend',()=>{clearTimeout(vsT);vsT=setTimeout(()=>{markers();vsearch()},500)});
 ready=true;draw(true)}catch(e){q('mapc').innerHTML='<div style="padding:20px;font-size:14px;color:#888">지도 오류: '+esc(e.message)+'</div>'}};
 if(W.maplibregl&&W.maplibregl.Map)initMap();else{const sv={define:W.define,module:W.module,exports:W.exports};try{W.define=undefined;W.module=undefined;W.exports=undefined}catch(_){}const restore=()=>{try{W.define=sv.define;W.module=sv.module;W.exports=sv.exports}catch(_){}};const js=D.createElement('script');js.src='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js';js.onload=()=>{restore();initMap()};js.onerror=()=>{restore();q('mapc').innerHTML='<div style="padding:20px;font-size:14px;color:#888">지도 로딩 실패 (목록은 정상)</div>'};D.head.appendChild(js)}
 const toObj=v=>({id:v.id,name:v.name,cat:v.category||'',sc:v.visitorReviewScore?n(v.visitorReviewScore):null,rc:n(v.visitorReviewCount),x:n(v.x),y:n(v.y),ad:/Ad/.test(v.__typename)});
