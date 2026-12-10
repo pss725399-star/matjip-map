@@ -68,10 +68,10 @@ const syncChips=()=>{b.querySelectorAll('[data-g]').forEach(g=>{const key=g.data
 b.querySelectorAll('[data-g]').forEach(g=>g.addEventListener('click',e=>{const c=e.target.closest('.ch');if(!c)return;const key=g.dataset.g;S[key]=key==='k'?c.dataset.v:+c.dataset.v;syncChips();draw(true)}));
 syncChips();
 
-let term='',pg2=0,bmode=false,mx=0,my=0,acc=null,src='',P=[],diag='',ML,map,me,MK=[],manual=false,sel=null,cur=[],ready=false;
+let term='',pg2=0,bmode=false,maxK=0,capN=0,mx=0,my=0,acc=null,src='',P=[],diag='',ML,map,me,MK=[],manual=false,sel=null,cur=[],ready=false;
 const showLoad=(t,s)=>{const l=q('ld');l.style.display='flex';l.querySelector('.lt').textContent=t;l.querySelector('.ls').textContent=s||''};
 const hideLoad=()=>{q('ld').style.display='none'};
-const info=()=>{q('loc').textContent='📍 '+src+(acc!=null?' · 오차 ±'+Math.round(acc)+'m':'')+(bmode?' · 영역검색 ON':' · 영역검색 OFF')+' · 2페이지 +'+pg2+'곳'+(diag?' · 실패 '+diag.trim().split(' ').length+'건':'')+' · 지도 길게 눌러 위치 변경'};
+const info=()=>{q('loc').textContent='📍 '+src+(acc!=null?' · 오차 ±'+Math.round(acc)+'m':'')+' · 네이버 최대 '+capN+'곳'+(bmode?' · 영역검색 ON · 칸당 최대 '+maxK+'곳':' · 영역검색 OFF')+' · 2페이지 +'+pg2+'곳'+(diag?' · 실패 '+diag.trim().split(' ').length+'건':'')+' · 지도 길게 눌러 위치 변경'};
 const recalc=()=>{P.forEach(o=>{o.d=hv(my,mx,o.y,o.x);o.w=Math.max(1,Math.round(o.d*1.3/70))})};
 const prior=()=>{const r=P.filter(o=>o.sc!=null);return r.length?r.reduce((a,o)=>a+o.sc,0)/r.length:4.3};
 const pop=o=>'<div style="font-family:sans-serif;min-width:150px"><b style="font-size:14px">'+esc(o.name)+'</b><br><span style="color:'+col(o.sc)+';font-weight:700">★ '+fmt(o.sc)+'</span> · 리뷰 '+o.rc.toLocaleString()+'<br>'+fd(o.d)+' · 도보 약 '+o.w+'분<br><a href="https://m.place.naver.com/restaurant/'+o.id+'/home" target=_blank style="color:#ff6b35;font-weight:700">네이버에서 보기 ›</a></div>';
@@ -101,7 +101,8 @@ const fetchS=async(x,y,qq,st,bx)=>{const r=await fetch(LU(x,y,qq,st)+(bx?'&bound
 const cnt=s=>Object.values(s||{}).filter(v=>v&&v.id&&v.x&&v.y&&'visitorReviewScore' in v);
 const HX=0.0039,HY=0.0032,box=(cx,cy)=>[(cx-HX).toFixed(6),(cy-HY).toFixed(6),(cx+HX).toFixed(6),(cy+HY).toFixed(6)];
 showLoad('근처 맛집 찾는 중','영역 검색 시험 중');
-bmode=false;
+bmode=false;capN=0;
+try{const s0=await fetchS(mx.toFixed(6),my.toFixed(6),'음식점',1);capN=cnt(s0).length;if(s0)add(s0)}catch(e){}
 try{const s=await fetchS(mx.toFixed(6),my.toFixed(6),'음식점',1,box(mx,my));const it=cnt(s);if(it.length){const inn=it.filter(v=>{const x=n(v.x),y=n(v.y);return Math.abs(x-mx)<=HX*1.3&&Math.abs(y-my)<=HY*1.3}).length;bmode=inn/it.length>=0.8}if(s)add(s)}catch(e){}
 const jobs=[];
 if(bmode){for(let a=-2;a<=2;a++)for(let b2=-2;b2<=2;b2++){const cx=mx+b2*2*HX,cy=my+a*2*HY,bx=box(cx,cy);['음식점','술집'].forEach(qq=>jobs.push({x:cx.toFixed(6),y:cy.toFixed(6),qq,st:1,bx}))}
@@ -110,10 +111,10 @@ else{const C=[[0,0]],J=(c,qq,st)=>jobs.push({x:(mx+C[c][1]).toFixed(6),y:(my+C[c
 [['음식점',1],['음식점',71],['음식점',141],['맛집',1],['맛집',71],['술집',1],['술집',71],['분식',1],['분식',71],['카페',1],['카페',71],['식당',1],['식당',71]].forEach(([qq,st])=>J(0,qq,st));
 [[0.012,0],[-0.012,0],[0,0.015],[0,-0.015],[0.009,0.011],[0.009,-0.011],[-0.009,0.011],[-0.009,-0.011]].forEach(o=>{C.push(o);J(C.length-1,'술집',1)});
 for(let a=-2;a<=2;a++)for(let b2=-2;b2<=2;b2++){if(!a&&!b2)continue;C.push([a*0.0054,b2*0.0066]);J(C.length-1,'음식점',1)}}
-let done=0;pg2=0;
+let done=0;pg2=0;maxK=0;
 const fails=[],more=[];
-const one=async(jb,last)=>{let ok=false,k=0;try{const s=await fetchS(jb.x,jb.y,jb.qq,jb.st,jb.bx);if(s){const b0=M.size;add(s);if(jb.st>1)pg2+=M.size-b0;k=cnt(s).length;ok=true}}catch(e){}
-if(!ok){if(last)diag+=' '+jb.qq+jb.st;else fails.push(jb)}else if(jb.bx&&k>=60&&jb.st<141)more.push(Object.assign({},jb,{st:jb.st+70}));if(!last)done++;showLoad('근처 맛집 찾는 중',done+' / '+jobs.length+' · '+M.size+'곳 발견')};
+const one=async(jb,last)=>{let ok=false,k=0;try{const s=await fetchS(jb.x,jb.y,jb.qq,jb.st,jb.bx);if(s){const b0=M.size;add(s);if(jb.st>1)pg2+=M.size-b0;k=cnt(s).length;if(jb.bx&&k>maxK)maxK=k;ok=true}}catch(e){}
+if(!ok){if(last)diag+=' '+jb.qq+jb.st;else fails.push(jb)}else if(jb.bx&&k>0&&k>=Math.max(10,capN)&&(jb.pg||1)<8)more.push(Object.assign({},jb,{st:jb.st+k,pg:(jb.pg||1)+1}));if(!last)done++;showLoad('근처 맛집 찾는 중',done+' / '+jobs.length+' · '+M.size+'곳 발견')};
 showLoad('근처 맛집 찾는 중','0 / '+jobs.length);
 const runAll=async list=>{for(let i=0;i<list.length;i+=3)await Promise.all(list.slice(i,i+3).map(jb=>one(jb,false)))};
 await runAll(jobs);
