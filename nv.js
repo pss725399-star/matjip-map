@@ -76,11 +76,11 @@ const syncChips=()=>{b.querySelectorAll('[data-g]').forEach(g=>{const key=g.data
 b.querySelectorAll('[data-g]').forEach(g=>g.addEventListener('click',e=>{const c=e.target.closest('.ch');if(!c)return;const key=g.dataset.g;S[key]=key==='k'?c.dataset.v:+c.dataset.v;syncChips();draw(true)}));
 syncChips();
 
-let term='',pg2=0,bmode=false,maxK=0,capN=0,VB=[],mx=0,my=0,acc=null,src='',P=[],diag='',ML,map,me,MK=[],manual=false,sel=null,cur=[],ready=false;
+let term='',pg2=0,bmode=false,maxK=0,capN=0,VB=[],mx=0,my=0,acc=null,src='',P=[],diag='',ML,map,me,MK=[],manual=false,sel=null,cur=[],ready=false,GEN=0,FR={},pend=[],blockUntil=0,blocked=false,bgRun=false,bgTxt='',lx=null,ly=null,lT=0,lastTouch=0,cf=0,TOT=0,DONE=0;const M=new Map(),NA=new Set();
 const showLoad=(t,s)=>{const l=q('ld');l.style.display='flex';l.querySelector('.lt').textContent=t;l.querySelector('.ls').textContent=s||''};
 const hideLoad=()=>{q('ld').style.display='none'};
-const info=()=>{const e=q('loc'),full='📍 '+src+(acc!=null?' · 오차 ±'+Math.round(acc)+'m':'')+' · 네이버 최대 '+capN+'곳'+(bmode?' · 영역검색 ON · 칸당 최대 '+maxK+'곳':' · 영역검색 OFF')+' · 2페이지 +'+pg2+'곳'+(diag?' · 실패 '+diag.trim().split(' ').length+'건':'');
-const pr=[];if(/못/.test(src))pr.push('위치를 못 잡았어요');if(diag)pr.push('일부 검색 실패 · ⟳ 눌러 다시 시도');
+const info=()=>{const e=q('loc'),full='📍 '+src+(acc!=null?' · 오차 ±'+Math.round(acc)+'m':'')+' · 네이버 최대 '+capN+'곳'+(bmode?' · 영역검색 ON · 칸당 최대 '+maxK+'곳':' · 영역검색 OFF')+' · 2페이지 +'+pg2+'곳'+(diag?' · 실패 '+diag:'')+(pend.length?' · 남은 검색 '+pend.length:'')+(blocked?' · 차단됨':'');
+const pr=[];if(/못/.test(src))pr.push('위치를 못 잡았어요');if(blocked)pr.push('네이버가 잠시 막았어요 · 1분쯤 뒤 ⟳');else if(pend.length)pr.push('일부 검색 실패 · ⟳ 누르면 실패한 것만 다시');
 if(W.__nvdbg){e.textContent=full;e.style.display='block'}else if(pr.length){e.textContent='⚠ '+pr.join(' · ');e.style.display='block'}else e.style.display='none'};
 const recalc=()=>{P.forEach(o=>{o.d=hv(my,mx,o.y,o.x);o.w=Math.max(1,Math.round(o.d*1.3/70))})};
 const prior=()=>{const r=P.filter(o=>o.sc!=null);return r.length?r.reduce((a,o)=>a+o.sc,0)/r.length:4.3};
@@ -96,18 +96,18 @@ o.mk=new ML.Marker({element:el}).setLngLat([o.x,o.y]).setPopup(new ML.Popup({off
 let tstT=null;const toast=(t,keep)=>{const e=q('tst');e.textContent=t;e.style.display='block';clearTimeout(tstT);if(!keep)tstT=setTimeout(()=>{e.style.display='none'},2500)};
 let vsBusy=false;
 const mergeV=it=>{let a=0;for(const v of it){const o=P.find(z=>z.id===v.id);if(o){if(o.sc==null&&v.visitorReviewScore)o.sc=n(v.visitorReviewScore)}else{P.push(toObj(v));a++}}return a};
-const vsearch=async()=>{if(!ready||!bmode||term||vsBusy)return;const z=map.getZoom();if(z<15.5)return;
+const vsearch=async()=>{if(!ready||!bmode||term||vsBusy||bgRun||Date.now()<blockUntil)return;const z=map.getZoom();if(z<15.5)return;
 const b=map.getBounds(),W0=b.getWest(),S0=b.getSouth(),E0=b.getEast(),N0=b.getNorth();
 const ar=(E0-W0)*(N0-S0),cov=VB.reduce((m,v)=>Math.max(m,Math.max(0,Math.min(E0,v[2])-Math.max(W0,v[0]))*Math.max(0,Math.min(N0,v[3])-Math.max(S0,v[1]))/ar),0);if(cov>=0.8)return;
 vsBusy=true;toast('이 영역 찾는 중...',true);const before=P.length,nn=z<16.5?3:2,dx=(E0-W0)/nn,dy=(N0-S0)/nn,cells=[];
 for(let i=0;i<nn;i++)for(let j=0;j<nn;j++)cells.push([W0+j*dx,S0+i*dy,W0+(j+1)*dx,S0+(i+1)*dy]);
-for(const qq of ['음식점','술집'])await Promise.all(cells.map(async bx=>{let st=1,pg=0;while(pg<4){let s0=null;try{s0=await fetchS(((bx[0]+bx[2])/2).toFixed(6),((bx[1]+bx[3])/2).toFixed(6),qq,st,bx.map(v=>v.toFixed(6)))}catch(e){}const it=cnt(s0);mergeV(it);if(it.length&&it.length>=Math.max(10,capN)){st+=it.length;pg++}else break}}));
+for(const qq of ['음식점','술집'])await Promise.all(cells.map(async bx=>{let st=1,pg=0;while(pg<4){let s0=null;try{s0=await fetchS(((bx[0]+bx[2])/2).toFixed(6),((bx[1]+bx[3])/2).toFixed(6),qq,st,bx.map(v=>v.toFixed(6)),300)}catch(e){}const it=cnt(s0);mergeV(it);if(it.length&&it.length>=Math.max(10,capN)){st+=it.length;pg++}else break}}));
 VB.push([W0,S0,E0,N0]);vsBusy=false;const add=P.length-before;
 if(add){recalc();draw(false)}else markers();
 toast(add?'이 영역에서 '+add+'곳 추가':'이 영역은 새로 찾은 곳이 없어요')};
 const draw=(fit)=>{
 const rated=P.filter(o=>o.sc!=null).length;
-q('cnt').textContent=P.length?P.length+'곳 · 별점 '+rated+'곳':'';
+q('cnt').textContent=P.length?P.length+'곳 · 별점 '+rated+'곳'+bgTxt:'';
 const m0=prior(),C=30;P.forEach(o=>{o.bs=o.sc==null?null:(o.sc*o.rc+m0*C)/(o.rc+C)});
 const k=S.k,by={bs:(p,r)=>((r.bs??-1)-(p.bs??-1))||(p.d-r.d),sc:(p,r)=>((r.sc??-1)-(p.sc??-1))||(r.rc-p.rc)||(p.d-r.d),d:(p,r)=>p.d-r.d,rc:(p,r)=>(r.rc-p.rc)||(p.d-r.d)}[k];
 P.forEach(o=>{if(!o.g)o.g=cg(o)});
@@ -120,38 +120,62 @@ if(!ready)return;
 markers();
 if(fit){const bb=new ML.LngLatBounds([mx,my],[mx,my]);cur.slice(0,10).forEach(o=>bb.extend([o.x,o.y]));map.fitBounds(bb,{padding:36,maxZoom:16,duration:0})}
 };
-const fetchS=async(x,y,qq,st,bx)=>{const r=await fetch(LU(x,y,qq,st)+(bx?'&bounds='+bx.join('%3B'):''),{credentials:'include'});if(r.ok===false)throw new Error('HTTP '+r.status);return parse(await r.text())};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let gateT=0;const gate=async gap=>{const now=Date.now(),t=Math.max(now,gateT);gateT=t+gap;if(t>now)await sleep(t-now)};
+const E=m=>{const e=new Error(m);e.why=m;return e};
+const fetchS=async(x,y,qq,st,bx,gap)=>{await gate(gap||220);let r;try{r=await fetch(LU(x,y,qq,st)+(bx?'&bounds='+bx.join('%3B'):''),{credentials:'include'})}catch(e){throw E('네트워크')}
+if(r.ok===false)throw E('HTTP '+r.status);const t=await r.text();let s=null;try{s=parse(t)}catch(e){throw E('해석오류')}
+if(!s)throw E(/captcha|자동입력|보안문자|비정상|일시적으로|too many/i.test(t)?'차단화면':'목록없음');return s};
 const cnt=s=>Object.values(s||{}).filter(v=>v&&v.id&&v.x&&v.y&&'visitorReviewScore' in v);
-const load=async()=>{
-const M=new Map(),NA=new Set();diag='';P=[];VB=[];
+const fr=w=>{FR[w]=(FR[w]||0)+1;diag=Object.entries(FR).map(([k,v])=>k+'×'+v).join(', ')};
 const add=s=>{for(const v of Object.values(s||{})){if(!(v&&v.name&&v.id&&v.x&&v.y&&'visitorReviewScore' in v))continue;if(!/Ad/.test(v.__typename))NA.add(v.id);const o=M.get(v.id);if(!o||(o.visitorReviewScore==null&&v.visitorReviewScore!=null)||(n(v.visitorReviewCount)>n(o.visitorReviewCount)&&v.visitorReviewScore!=null))M.set(v.id,v)}};
+const toP=v=>({id:v.id,name:v.name,cat:v.category||'',sc:v.visitorReviewScore?n(v.visitorReviewScore):null,rc:n(v.visitorReviewCount),x:n(v.x),y:n(v.y),ad:!NA.has(v.id)});
+const syncP=()=>{const ix=new Map(P.map(o=>[o.id,o]));let a=0;for(const v of M.values()){const o=ix.get(v.id);if(!o){P.push(toP(v));a++}else{o.ad=!NA.has(v.id);if(v.visitorReviewScore)o.sc=n(v.visitorReviewScore);const rc=n(v.visitorReviewCount);if(rc>o.rc)o.rc=rc}}return a};
+const setCnt=()=>{const rated=P.filter(o=>o.sc!=null).length;q('cnt').textContent=P.length?P.length+'곳 · 별점 '+rated+'곳'+bgTxt:''};
+const run=async(g,list,gap,conc,ui)=>{const Q=list.slice();
+const worker=async()=>{while(Q.length){if(g!==GEN)return;if(Date.now()<blockUntil){pend.push(...Q.splice(0));return}const jb=Q.shift();
+try{const s=await fetchS(jb.x,jb.y,jb.qq,jb.st,jb.bx,gap);if(g!==GEN)return;const b0=M.size;add(s);if(jb.st>1)pg2+=M.size-b0;const k=cnt(s).length;if(jb.bx&&k>maxK)maxK=k;cf=0;
+if(jb.bx&&k>0&&k>=Math.max(10,capN)&&(jb.pg||1)<8){Q.push(Object.assign({},jb,{st:jb.st+k,pg:(jb.pg||1)+1,rt:0}));TOT++}}
+catch(e){if(g!==GEN)return;const w=e.why||'오류';if(++cf>=4){blockUntil=Date.now()+60000;blocked=true}
+jb.why=w;if(jb.rt||Date.now()<blockUntil){fr(w);pend.push(Object.assign({},jb,{rt:0}))}else{jb.rt=1;fails.push(jb)}}
+DONE++;ui&&ui()}};
+const fails=[];await Promise.all(Array.from({length:conc},worker));if(g!==GEN)return;
+if(fails.length){if(Date.now()<blockUntil){fails.forEach(j=>{fr(j.why||'오류');pend.push(Object.assign({},j,{rt:0}))});return}
+await sleep(1500);if(g!==GEN)return;Q.push(...fails.splice(0));TOT+=Q.length;await worker()}};
+const load=async()=>{const g=++GEN;M.clear();NA.clear();FR={};pend=[];P=[];VB=[];diag='';pg2=0;maxK=0;capN=0;bmode=false;cf=0;blocked=false;bgRun=false;bgTxt='';lx=mx;ly=my;lT=Date.now();
 const HX=0.0039,HY=0.0032,box=(cx,cy)=>[(cx-HX).toFixed(6),(cy-HY).toFixed(6),(cx+HX).toFixed(6),(cy+HY).toFixed(6)];
 showLoad('근처 맛집 찾는 중','영역 검색 시험 중');
-bmode=false;capN=0;
-try{const s0=await fetchS(mx.toFixed(6),my.toFixed(6),'음식점',1);capN=cnt(s0).length;if(s0)add(s0)}catch(e){}
-try{const s=await fetchS(mx.toFixed(6),my.toFixed(6),'음식점',1,box(mx,my));const it=cnt(s);if(it.length){const inn=it.filter(v=>{const x=n(v.x),y=n(v.y);return Math.abs(x-mx)<=HX*1.3&&Math.abs(y-my)<=HY*1.3}).length;bmode=inn/it.length>=0.8}if(s)add(s)}catch(e){}
-const jobs=[];
+const probe=async bx=>{for(let t=0;t<2;t++){try{return await fetchS(mx.toFixed(6),my.toFixed(6),'음식점',1,bx)}catch(e){if(t){fr(e.why||'오류');return null}await sleep(1500)}if(g!==GEN)return null}};
+const s0=await probe();if(g!==GEN)return;if(s0){capN=cnt(s0).length;add(s0)}
+const s1=await probe(box(mx,my));if(g!==GEN)return;if(s1){const it=cnt(s1);if(it.length){const inn=it.filter(v=>{const x=n(v.x),y=n(v.y);return Math.abs(x-mx)<=HX*1.3&&Math.abs(y-my)<=HY*1.3}).length;bmode=inn/it.length>=0.8}add(s1)}
+if(!s0&&!s1){blockUntil=Date.now()+60000;blocked=true;recalc();info();sel=null;draw(true);q('list').innerHTML='<div class=emp>네이버에서 목록을 못 받았어요<br>1분쯤 뒤 ⟳ 눌러주세요<br><small>'+esc(diag)+'</small></div>';hideLoad();return}
+const jobs=[],jobs2=[];
 if(bmode){for(let a=-2;a<=2;a++)for(let b2=-2;b2<=2;b2++){const cx=mx+b2*2*HX,cy=my+a*2*HY,bx=box(cx,cy);['음식점','술집'].forEach(qq=>jobs.push({x:cx.toFixed(6),y:cy.toFixed(6),qq,st:1,bx}))}
-const SX=0.00185,SY=0.0015;for(let i=0;i<6;i++)for(let j=0;j<6;j++){const cx=mx+(j-2.5)*2*SX,cy=my+(i-2.5)*2*SY;jobs.push({x:cx.toFixed(6),y:cy.toFixed(6),qq:'음식점',st:1,bx:[(cx-SX).toFixed(6),(cy-SY).toFixed(6),(cx+SX).toFixed(6),(cy+SY).toFixed(6)]})}
-[['카페',1],['카페',71],['맛집',1]].forEach(([qq,st])=>jobs.push({x:mx.toFixed(6),y:my.toFixed(6),qq,st}))}
+[['카페',1],['카페',71],['맛집',1]].forEach(([qq,st])=>jobs.push({x:mx.toFixed(6),y:my.toFixed(6),qq,st}));
+const SX=0.00185,SY=0.0015;for(let i=0;i<6;i++)for(let j=0;j<6;j++){const cx=mx+(j-2.5)*2*SX,cy=my+(i-2.5)*2*SY;jobs2.push({x:cx.toFixed(6),y:cy.toFixed(6),qq:'음식점',st:1,bx:[(cx-SX).toFixed(6),(cy-SY).toFixed(6),(cx+SX).toFixed(6),(cy+SY).toFixed(6)]})}
+jobs2.sort((p,r)=>hv(my,mx,n(p.y),n(p.x))-hv(my,mx,n(r.y),n(r.x)))}
 else{const C=[[0,0]],J=(c,qq,st)=>jobs.push({x:(mx+C[c][1]).toFixed(6),y:(my+C[c][0]).toFixed(6),qq,st});
 [['음식점',1],['음식점',71],['음식점',141],['맛집',1],['맛집',71],['술집',1],['술집',71],['분식',1],['분식',71],['카페',1],['카페',71],['식당',1],['식당',71]].forEach(([qq,st])=>J(0,qq,st));
 [[0.012,0],[-0.012,0],[0,0.015],[0,-0.015],[0.009,0.011],[0.009,-0.011],[-0.009,0.011],[-0.009,-0.011]].forEach(o=>{C.push(o);J(C.length-1,'술집',1)});
 for(let a=-2;a<=2;a++)for(let b2=-2;b2<=2;b2++){if(!a&&!b2)continue;C.push([a*0.0054,b2*0.0066]);J(C.length-1,'음식점',1)}}
-let done=0;pg2=0;maxK=0;
-const fails=[],more=[];
-const one=async(jb,last)=>{let ok=false,k=0;try{const s=await fetchS(jb.x,jb.y,jb.qq,jb.st,jb.bx);if(s){const b0=M.size;add(s);if(jb.st>1)pg2+=M.size-b0;k=cnt(s).length;if(jb.bx&&k>maxK)maxK=k;ok=true}}catch(e){}
-if(!ok){if(last)diag+=' '+jb.qq+jb.st;else fails.push(jb)}else if(jb.bx&&k>0&&k>=Math.max(10,capN)&&(jb.pg||1)<8)more.push(Object.assign({},jb,{st:jb.st+k,pg:(jb.pg||1)+1}));if(!last)done++;showLoad('근처 맛집 찾는 중',done+' / '+jobs.length+' · '+M.size+'곳 발견')};
-showLoad('근처 맛집 찾는 중','0 / '+jobs.length);
-const runAll=async list=>{for(let i=0;i<list.length;i+=3)await Promise.all(list.slice(i,i+3).map(jb=>one(jb,false)))};
-await runAll(jobs);
-while(more.length){const nx=more.splice(0);jobs.push(...nx);await runAll(nx)}
-if(fails.length){showLoad('근처 맛집 찾는 중','놓친 검색 '+fails.length+'개 다시 시도 중');await new Promise(r=>setTimeout(r,1500));for(const jb of fails){await one(jb,true);await new Promise(r=>setTimeout(r,300))}}
-P=[...M.values()].map(v=>({id:v.id,name:v.name,cat:v.category||'',sc:v.visitorReviewScore?n(v.visitorReviewScore):null,rc:n(v.visitorReviewCount),x:n(v.x),y:n(v.y),ad:!NA.has(v.id)}));
-recalc();info();sel=null;draw(true);
+TOT=jobs.length;DONE=0;const ui=()=>showLoad('근처 맛집 찾는 중',DONE+' / '+TOT+' · '+M.size+'곳 발견');ui();
+await run(g,jobs,220,3,ui);if(g!==GEN)return;
+syncP();recalc();info();sel=null;draw(true);hideLoad();
 if(!P.length){q('list').innerHTML='<div class=emp>가게를 못 찾았어요<br><small>'+esc(diag)+'</small></div>'}
-hideLoad();
+if(!jobs2.length)return;
+if(Date.now()<blockUntil){pend.push(...jobs2);info();autoR(g);return}
+bgRun=true;TOT=jobs2.length;DONE=0;let lastD=Date.now();const bp=P.length;
+const ui2=()=>{bgTxt=' · 작은 가게 찾는 중 '+DONE+'/'+TOT;if(Date.now()-lastD>3000&&Date.now()-lastTouch>1500){lastD=Date.now();if(syncP()){recalc();draw(false)}else setCnt()}else setCnt()};ui2();
+await run(g,jobs2,700,1,ui2);if(g!==GEN)return;bgRun=false;bgTxt='';
+for(let t=0;t<10&&Date.now()-lastTouch<1500;t++)await sleep(500);if(g!==GEN)return;
+syncP();recalc();info();draw(false);const a=P.length-bp;if(a>0)toast('작은 가게 '+a+'곳 더 찾았어요');
+if(pend.length&&blocked)autoR(g);else if(map)vsearch();
 };
+let arT=null;const autoR=g=>{clearTimeout(arT);arT=setTimeout(()=>{if(g===GEN&&pend.length&&!term&&Date.now()>=blockUntil)resume(true)},Math.max(0,blockUntil-Date.now())+2000)};
+const resume=async quiet=>{clearTimeout(arT);const g=++GEN;const list=pend.splice(0);FR={};diag='';blocked=false;cf=0;TOT=list.length;DONE=0;const bp=P.length;
+const ui=quiet?()=>{bgTxt=' · 이어서 찾는 중 '+DONE+'/'+TOT;setCnt()}:()=>showLoad('놓친 검색 다시 하는 중',DONE+' / '+TOT+' · '+M.size+'곳');if(quiet)bgRun=true;info();ui();
+await run(g,list,quiet?700:400,quiet?1:2,ui);if(g!==GEN)return;bgRun=false;bgTxt='';syncP();recalc();info();draw(false);hideLoad();
+toast(blocked?'네이버가 또 막았어요 · 1분쯤 뒤 다시':pend.length?'아직 '+pend.length+'개 실패 · 잠시 뒤 다시 ⟳':'다시 찾기 완료 · '+(P.length-bp)+'곳 추가')};
 try{const c=await geo();mx=c.longitude;my=c.latitude;acc=c.accuracy;src='현재 위치'}catch(e){const u=new URLSearchParams(location.search);mx=n(u.get('x'));my=n(u.get('y'));acc=null;src='위치 못 잡음('+e.message+')'}
 if(!mx||!my){showLoad('내 위치를 알 수 없어요','위치 권한을 켜고 다시 열어주세요');return}
 info();
@@ -173,7 +197,13 @@ for(const v of Object.values(st||{})){if(!(v&&v.name&&v.id&&v.x&&v.y&&'visitorRe
 recalc();sel=null;draw(true);hideLoad()});
 q('si').addEventListener('input',()=>{if(!q('si').value.trim()&&term){term='';draw(true)}});
 q('meb').onclick=async()=>{manual=false;toast('내 위치 찾는 중...',true);try{const c=await geo();mx=c.longitude;my=c.latitude;acc=c.accuracy;src='현재 위치'}catch(_){}recalc();info();draw(false);if(map)map.flyTo({center:[mx,my],zoom:Math.max(map.getZoom(),15.5)});toast('내 위치로 이동했어요')};
-q('rf').onclick=()=>{term='';q('si').value='';load()};
+q('rf').onclick=()=>{term='';q('si').value='';const near=lx!=null&&P.length&&hv(my,mx,ly,lx)<200&&Date.now()-lT<1800000;
+if(Date.now()<blockUntil){if(near){recalc();draw(false)}toast('네이버가 잠시 막았어요 · '+Math.ceil((blockUntil-Date.now())/1000)+'초 뒤 다시 눌러주세요');return}
+if(near&&bgRun){recalc();info();draw(false);toast('작은 가게 아직 찾는 중 · 거리만 새로 계산했어요');return}
+if(near&&pend.length){resume();return}
+if(near){recalc();info();draw(false);toast('같은 자리라 목록은 그대로 · 거리만 새로 계산했어요');return}
+load()};
+W.addEventListener('touchstart',()=>{lastTouch=Date.now()},{passive:true,capture:true});W.addEventListener('scroll',()=>{lastTouch=Date.now()},{passive:true,capture:true});
 const xb=q('x');if(xb)xb.onclick=()=>{b.remove();W.__nvw!=null&&G&&G.clearWatch(W.__nvw)};
 if(G)W.__nvw=G.watchPosition(p=>{if(manual)return;const c=p.coords;if(hv(my,mx,c.latitude,c.longitude)<10&&Math.abs((acc||0)-c.accuracy)<10)return;mx=c.longitude;my=c.latitude;acc=c.accuracy;src='현재 위치';recalc();info();draw()},()=>{},{enableHighAccuracy:true,maximumAge:0});
 await load();
