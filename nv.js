@@ -77,9 +77,9 @@ const cg=o=>{const c=o.cat||'',nm=o.name||'';if(/카페|디저트|베이커리|�
 {const vv=b.querySelector('.ver');if(vv)vv.onclick=()=>{W.__nvdbg=!W.__nvdbg;info()}}
 q('list').addEventListener('click',e=>{const el=e.target.closest('.card');if(!el||e.target.closest('.go'))return;focus(+el.dataset.i);const g=el.querySelector('.go');g&&g.click()});
 q('list').addEventListener('scroll',()=>{const L=q('list');if(LN<cur.length&&L.scrollTop+L.clientHeight>L.scrollHeight-800)more()},{passive:true});
-q('tabs').addEventListener('click',e=>{const t=e.target.closest('.tb');if(!t)return;S.c=t.dataset.v;draw(true)});
+q('tabs').addEventListener('click',e=>{const t=e.target.closest('.tb');if(!t)return;S.c=t.dataset.v;draw('list')});
 const syncChips=()=>{b.querySelectorAll('[data-g]').forEach(g=>{const key=g.dataset.g;g.querySelectorAll('.ch').forEach(c=>c.classList.toggle('on',String(S[key])===c.dataset.v))})};
-b.querySelectorAll('[data-g]').forEach(g=>g.addEventListener('click',e=>{const c=e.target.closest('.ch');if(!c)return;const key=g.dataset.g;if(key==='r')autoRad=false;S[key]=key==='k'?c.dataset.v:+c.dataset.v;syncChips();draw(true);if(key==='r'){wBar();if(S.r===5000||S.r===10000)wStart()}}));
+b.querySelectorAll('[data-g]').forEach(g=>g.addEventListener('click',e=>{const c=e.target.closest('.ch');if(!c)return;const key=g.dataset.g;if(key==='r')autoRad=false;S[key]=key==='k'?c.dataset.v:+c.dataset.v;syncChips();draw(key==='r'?true:'list');if(key==='r'){wBar();if(S.r===5000||S.r===10000)wStart()}}));
 syncChips();
 
 let term='',pg2=0,bmode=false,maxK=0,capN=0,VB=[],mx=0,my=0,acc=null,src='',P=[],diag='',ML,map,me,MK=[],manual=false,gx=0,gy=0,uMove=false,sel=null,cur=[],ready=false,GEN=0,FR={},pend=[],blockUntil=0,blocked=false,bgRun=false,bgTxt='',lx=null,ly=null,lT=0,lastTouch=0,cf=0,TOT=0,DONE=0;const M=new Map(),NA=new Set();
@@ -115,6 +115,10 @@ for(const qq of ['음식점','술집'])await Promise.all(cells.map(async bx=>{le
 VB.push([W0,S0,E0,N0]);vsBusy=false;const add=P.length-before;
 if(add){recalc();draw(false)}else markers();
 toast(add?'이 영역에서 '+add+'곳 추가':'이 영역은 새로 찾은 곳이 없어요')};
+let lastFitR=null;
+const circ=(r)=>{const pts=[],kx=r/(111320*Math.cos(my*Math.PI/180)),ky=r/110540;for(let i=0;i<=64;i++){const a=i/64*2*Math.PI;pts.push([mx+kx*Math.cos(a),my+ky*Math.sin(a)])}return pts};
+const radCircle=()=>{if(!ready||!map.getSource('rad'))return;const on=!term&&S.r<99999;map.getSource('rad').setData(on?{type:'Feature',geometry:{type:'Polygon',coordinates:[circ(S.r)]}}:{type:'FeatureCollection',features:[]})};
+const fitMap=()=>{if(!map)return;let bb;if(!term&&S.r<99999){const kx=S.r/(111320*Math.cos(my*Math.PI/180)),ky=S.r/110540;bb=new ML.LngLatBounds([mx-kx,my-ky],[mx+kx,my+ky])}else{bb=new ML.LngLatBounds([mx,my],[mx,my]);(term?cur.slice(0,10):cur).forEach(o=>bb.extend([o.x,o.y]))}map.fitBounds(bb,{padding:term?36:14,maxZoom:17,duration:0})};
 let LN=100;const cardH=(o,i)=>'<div class=card data-i="'+i+'"><div class=rk style="background:'+col(o.sc)+'">'+(i+1)+'</div><div class=bd><div class=nm>'+esc(o.name)+(o.ad?'<span class=ad>광고</span>':'')+'</div><div class=ct>'+esc(o.cat||'음식점')+'</div><div class=mt><span class=rt style="background:'+col(o.sc)+'">★ '+fmt(o.sc)+'</span><span>리뷰 '+o.rc.toLocaleString()+'</span><span class=ds>'+fd(o.d)+' · 도보 '+o.w+'분</span></div></div><a class=go href="https://m.place.naver.com/restaurant/'+o.id+'/home" target=_blank>›</a></div>';
 const more=n=>{const L=q('list');const to=Math.min(cur.length,Math.max(n||0,LN+100));if(to<=LN)return;L.insertAdjacentHTML('beforeend',cur.slice(LN,to).map((o,k)=>cardH(o,LN+k)).join(''));LN=to;if(sel!=null){const el=L.querySelector('.card[data-i="'+sel+'"]');el&&el.classList.add('sel')}};
 const draw=(fit)=>{
@@ -129,7 +133,7 @@ cur=term?P.filter(o=>o.name.replace(/\s/g,'').includes(term.replace(/\s/g,''))).
 const LS=100;if(fit||LN<LS)LN=LS;q('list').innerHTML=cur.slice(0,LN).map(cardH).join('')||'<div class=emp>'+(term?'"'+esc(term)+'" 근처에서 못 찾았어요':P.length?'조건에 맞는 곳이 없어요<br>반경이나 리뷰 조건을 바꿔보세요':'')+'</div>';
 if(!ready)return;
 markers();
-if(fit){const bb=new ML.LngLatBounds([mx,my],[mx,my]);cur.filter(o=>o.d<=2500).slice(0,10).forEach(o=>bb.extend([o.x,o.y]));map.fitBounds(bb,{padding:36,maxZoom:16,duration:0})}
+if((fit===true||S.r!==lastFitR)&&ready){lastFitR=S.r;fitMap()}radCircle();
 };
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let gateT=0;const gate=async gap=>{const now=Date.now(),t=Math.max(now,gateT);gateT=t+gap;if(t>now)await sleep(t-now)};
@@ -259,6 +263,8 @@ me=new ML.Marker({element:dot}).setLngLat([gx||mx,gy||my]).addTo(map);
 const attrFold=()=>{const e=b.querySelector('.maplibregl-ctrl-attrib');if(!e||e.__nvo)return;e.__nvo=1;let tap=0;e.addEventListener('click',()=>{tap=Date.now()},true);const f=()=>{if(Date.now()-tap<5000)return;if(e.classList.contains('maplibregl-compact-show')||e.hasAttribute('open')){e.classList.remove('maplibregl-compact-show');e.removeAttribute('open')}};f();new MutationObserver(f).observe(e,{attributes:true,attributeFilter:['class','open']})};attrFold();map.on('load',()=>{attrFold();try{map.getStyle().layers.forEach(l=>{if(l.type==='symbol'&&l.layout&&l.layout['text-field'])map.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:ko'],['get','name']])})}catch(_){}});
 
 let vsT=null;map.on('movestart',e=>{if(e&&e.originalEvent)uMove=true});map.on('moveend',()=>{clearTimeout(vsT);vsT=setTimeout(()=>{markers();vsearch()},500);if(APPC&&uMove){uMove=false;const c=map.getCenter();q('arb').style.display=(!colRun&&hv(my,mx,c.lat,c.lng)>400)?'block':'none'}});
+const addRad=()=>{try{if(map.getSource('rad'))return;map.addSource('rad',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'radf',type:'fill',source:'rad',paint:{'fill-color':'#ff6b35','fill-opacity':0.05}});map.addLayer({id:'radl',type:'line',source:'rad',paint:{'line-color':'#ff6b35','line-width':1.5,'line-opacity':0.6,'line-dasharray':[2,2]}});radCircle()}catch(_){}};
+if(map.isStyleLoaded())addRad();map.on('load',addRad);map.on('styledata',()=>{if(!map.getSource('rad')&&map.isStyleLoaded())addRad()});
 ready=true;draw(true)}catch(e){q('mapc').innerHTML='<div style="padding:20px;font-size:14px;color:#888">지도 오류: '+esc(e.message)+'</div>'}};
 if(W.maplibregl&&W.maplibregl.Map)initMap();else{const sv={define:W.define,module:W.module,exports:W.exports};try{W.define=undefined;W.module=undefined;W.exports=undefined}catch(_){}const restore=()=>{try{W.define=sv.define;W.module=sv.module;W.exports=sv.exports}catch(_){}};const js=D.createElement('script');js.src='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js';js.onload=()=>{restore();initMap()};js.onerror=()=>{restore();q('mapc').innerHTML='<div style="padding:20px;font-size:14px;color:#888">지도 로딩 실패 (목록은 정상)</div>'};D.head.appendChild(js)}
 const toObj=v=>({id:v.id,name:v.name,cat:v.category||'',sc:v.visitorReviewScore?n(v.visitorReviewScore):null,rc:n(v.visitorReviewCount),x:n(v.x),y:n(v.y),ad:/Ad/.test(v.__typename)});
@@ -269,7 +275,7 @@ for(const v of Object.values(st||{})){if(!(v&&v.name&&v.id&&v.x&&v.y&&'visitorRe
 recalc();sel=null;draw(true);hideLoad()});
 q('si').addEventListener('input',()=>{if(!q('si').value.trim()&&term){term='';draw(true)}});
 q('arb').onclick=()=>{if(!map)return;if(colRun){toast('지금 받는 중이에요');return}const c=map.getCenter();manual=true;autoRad=true;mx=c.lng;my=c.lat;acc=null;src='선택한 위치';q('arb').style.display='none';recalc();info();loadC(false);wBar();setTimeout(()=>{if(!colRun)toast('이 지역 기준 · ◎ 누르면 내 위치로')},300)};
-q('meb').onclick=async()=>{manual=false;autoRad=true;q('arb').style.display='none';if(gx){mx=gx;my=gy;src='현재 위치'}else{toast('내 위치 찾는 중...',true);try{const c=await geo();mx=gx=c.longitude;my=gy=c.latitude;acc=c.accuracy;src='현재 위치'}catch(_){}}recalc();info();draw(true);wBar();if(APPC&&!colRun){const a=nearArea(mx,my);if(!a||a.err)setTimeout(()=>loadC(false),600)}if(map)map.flyTo({center:[mx,my],zoom:Math.max(map.getZoom(),15.5)});toast('내 위치로 이동했어요')};
+q('meb').onclick=async()=>{manual=false;autoRad=true;q('arb').style.display='none';if(gx){mx=gx;my=gy;src='현재 위치'}else{toast('내 위치 찾는 중...',true);try{const c=await geo();mx=gx=c.longitude;my=gy=c.latitude;acc=c.accuracy;src='현재 위치'}catch(_){}}recalc();info();draw(true);wBar();if(APPC&&!colRun){const a=nearArea(mx,my);if(!a||a.err)setTimeout(()=>loadC(false),600)}toast('내 위치로 이동했어요')};
 q('rf').onclick=()=>{if(APPC){term='';q('si').value='';if(colRun){toast('지금 받는 중이에요 · '+P.length+'곳');return}
 if(colT&&Date.now()-colT<120000&&cx0!=null&&hv(my,mx,cy0,cx0)<300){recalc();info();draw(false);toast('방금 받았어요 · 거리만 새로 계산했어요');return}
 loadC(true);return}
