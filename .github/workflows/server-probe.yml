@@ -2,12 +2,12 @@ name: server-probe
 on:
   push:
     branches: [main]
-    paths: ['server/measure.mjs', '.github/workflows/server-probe.yml']
+    paths: ['server/wide.mjs', '.github/workflows/server-probe.yml']
   workflow_dispatch:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,7 +21,7 @@ jobs:
           npx playwright install --with-deps chromium >/dev/null
       - name: Probe
         working-directory: server
-        run: node measure.mjs
+        run: node wide.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
